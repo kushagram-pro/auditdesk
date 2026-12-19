@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import time
+import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -57,6 +58,11 @@ def copy_project(crate: Crate, destination: Path) -> Crate:
     if destination.exists():
         shutil.rmtree(destination)
     shutil.copytree(root, destination, ignore=_SKIP)
+    # Without its own [workspace], cargo would look for one in the folders above the copy.
+    manifest = destination / "Cargo.toml"
+    text = manifest.read_text(encoding="utf-8")
+    if "workspace" not in tomllib.loads(text):
+        manifest.write_text(f"{text.rstrip()}\n\n[workspace]\n", encoding="utf-8")
     return load_crate(destination / crate.root.relative_to(root))
 
 

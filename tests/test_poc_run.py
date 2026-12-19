@@ -1,9 +1,10 @@
+import subprocess
 from pathlib import Path
 
 import pytest
 
 from auditdesk.analysis.rules import scan
-from auditdesk.analysis.runner import copy_project, prove, run_tools
+from auditdesk.analysis.runner import cargo, copy_project, prove, run_tools
 from auditdesk.analysis.source import load_crate
 from auditdesk.config import SAMPLE
 
@@ -39,3 +40,11 @@ def test_a_fixed_contract_no_longer_reproduces(tmp_path: Path) -> None:
     lib.write_text(text.replace(signature, signature + check), encoding="utf-8")
     _, run = prove(crate, findings)
     assert list(run.verdicts.values()) == ["not reproduced"]
+
+
+def test_a_copy_inside_another_workspace_stands_alone(tmp_path: Path) -> None:
+    (tmp_path / "Cargo.toml").write_text("[workspace]\nmembers = []\n")
+    copy = copy_project(load_crate(SAMPLE), tmp_path / "data" / "copy")
+    command = [cargo(), "metadata", "--no-deps", "--format-version", "1"]
+    done = subprocess.run(command, cwd=copy.root, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
