@@ -12,3 +12,4 @@ data/
 work/
 test_snapshots/
 *.db
+.claude/
