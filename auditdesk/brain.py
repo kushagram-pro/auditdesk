@@ -1,6 +1,6 @@
-"""The language model behind the agents' writing.
+"""The language model behind the agents' notes.
 
-The model only writes prose: threat notes, remediation advice, the summary. It
+The model only adds notes: a question per function and the story of an attack. It
 never decides a finding, a verdict or a payment, so text hidden in a client's
 code cannot talk an agent into paying for anything.
 """

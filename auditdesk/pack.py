@@ -10,7 +10,7 @@ from .analysis.rules import Finding
 from .analysis.runner import INCONCLUSIVE, NOT_REPRODUCED, REPRODUCED, ToolReport
 from .analysis.source import Crate
 from .config import units
-from .writers import STRIDE, ThreatEntry, summary
+from .writers import EXAMPLES, STRIDE, ThreatEntry, summary
 
 
 @dataclass
@@ -33,7 +33,7 @@ class PackInput:
     findings: list[Finding]
     verdicts: dict[str, str]
     notes: dict[str, str]
-    advice: dict[str, str]
+    stories: dict[str, str]
     threats: list[ThreatEntry]
     poc_code: str
     payments: list[Payment]
@@ -66,6 +66,7 @@ def build(p: PackInput, folder: Path) -> Path:
     return folder
 
 
+NOTE = "Unverified note from the language model:"
 _LIMITS = (
     "This pack prepares a contract for a professional audit and does not replace one. It covers "
     "five classes of mistake that can be tested by machine. Design flaws, economic attacks and "
@@ -112,7 +113,8 @@ def _readme(p: PackInput) -> str:
 
 {_LIMITS}
 
-Prose written by: {p.brain}. Findings, test results and payments never depend on it.
+Notes by: {p.brain}. They are labelled where they appear, and no finding, fix, test result
+or payment depends on them.
 """
 
 
@@ -150,7 +152,9 @@ def _remediation(p: PackInput) -> str:
         out += [
             f"## {number}. {f.title}\n",
             f"{f.id} · {f.severity} · {state} · `{f.file}:{f.line}`\n",
-            f"{p.advice.get(f.id, f.fix)}\n",
+            *([f"{NOTE} {p.stories[f.id]}\n"] if p.stories.get(f.id) else []),
+            f"{f.fix}\n",
+            f"```rust\n{EXAMPLES[f.rule]}\n```\n",
             f"Done when: `{f.id}`'s test in `auditdesk_poc.rs` fails, because the attack no "
             "longer works.\n"
             if p.verdicts[f.id] == REPRODUCED
@@ -167,6 +171,8 @@ def _threat_model(p: PackInput) -> str:
         out.append(f"`{entry.where}` · {', '.join(entry.facts)}{linked}\n")
         out.append("| Threat | Assessment |\n| --- | --- |")
         out += [f"| {STRIDE[k]} | {_cell(v)} |" for k, v in entry.threats.items()]
+        if entry.note:
+            out.append(f"\n{NOTE} {entry.note}")
         out.append("")
     return "\n".join(out)
 

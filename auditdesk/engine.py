@@ -40,7 +40,7 @@ from .chain import Receipt, Refused
 from .config import DATA_DIR, Policy, stroops, units
 from .pack import PackInput, Payment, build
 from .store import Store
-from .writers import STRIDE, ThreatEntry, remediation, threat_model
+from .writers import ThreatEntry, attack_story, threat_model
 
 GITHUB = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+?(\.git)?/?")
 
@@ -191,11 +191,11 @@ class Engine:
             threats = modelling.result()
         self._pay_reviewer(crate, findings, reviewed)
 
-        advice = {}
+        stories = {}
         for f in findings:
             if reviewed.verdicts[f.id] == REPRODUCED:
-                self.say("lead", "working", f"writing the fix for {f.id}")
-                advice[f.id] = remediation(crate, f, self.brain)
+                self.say("lead", "working", f"writing up {f.id} for the remediation plan")
+                stories[f.id] = attack_story(crate, f, self.brain)
         if before_close:
             before_close(self)
         closed = self.treasury.close_engagement(self.eng_id)
@@ -212,7 +212,7 @@ class Engine:
                 findings=findings,
                 verdicts=reviewed.verdicts,
                 notes=reviewed.notes,
-                advice=advice,
+                stories=stories,
                 threats=threats,
                 poc_code=code,
                 payments=sorted(self.payments.values(), key=lambda x: x.job_id),
@@ -330,12 +330,12 @@ class Engine:
         body = [asdict(e) for e in entries]
         self._submit(job, body)
         covered = {e.signature for e in entries} == {f.signature for f in crate.entry_points}
-        filled = all(set(e.threats) == set(STRIDE) and all(e.threats.values()) for e in entries)
+        filled = all(e.complete for e in entries)
         self._settle(
             job, covered and filled,
-            f"covers all {len(entries)} public functions and all six categories"
+            f"covers all {len(entries)} public functions, all six categories and every finding"
             if covered and filled
-            else "functions or categories are missing",
+            else "functions, categories or findings are missing",
             {"covered": covered, "filled": filled},
         )  # fmt: skip
         return entries

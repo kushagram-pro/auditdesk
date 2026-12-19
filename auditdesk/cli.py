@@ -43,7 +43,7 @@ def _treasury(policy: Policy, keys: Keys) -> Treasury:
 
 def _audit(args: argparse.Namespace, policy: Policy) -> None:
     brain = choose(args.brain)
-    print(f"prose by: {brain.name}")
+    print(f"notes by: {brain.name}")
     online = None if args.offline else _treasury(policy, Keys.load_or_create())
     engine = Engine(online or OfflineTreasury(), policy, brain, Store(), DATA_DIR / "work")
     engine.listeners.append(
