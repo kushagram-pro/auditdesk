@@ -1,0 +1,53 @@
+# Spending policy. `auditdesk setup` writes the caps and payee lists into the
+# treasury contract, which is what actually enforces them.
+# All amounts are in whole units of the token (testnet XLM by default).
+
+[network]
+rpc_url = "https://soroban-testnet.stellar.org"
+passphrase = "Test SDF Network ; September 2015"
+friendbot_url = "https://friendbot.stellar.org"
+explorer = "https://stellar.expert/explorer/testnet"
+# Token contract address. Empty means native XLM; put a USDC contract here to switch.
+token = ""
+
+[engagement]
+deposit = 100
+# Findings beyond this many are still reported, just without their own bounty.
+max_bounties = 10
+
+[prices]
+scan = 5
+poc_suite = 8
+threat_model = 6
+review = 6
+
+[prices.finding]
+critical = 5
+high = 4
+medium = 3
+low = 1
+
+[agents.lead]
+daily_cap = 400
+payees = ["scanner", "tester", "modeler", "reviewer"]
+
+[agents.scanner]
+daily_cap = 0
+payees = []
+
+[agents.tester]
+daily_cap = 0
+payees = []
+
+[agents.modeler]
+daily_cap = 0
+payees = []
+
+[agents.reviewer]
+daily_cap = 0
+payees = []
+
+# Exists only to show the treasury refusing it.
+[agents.rogue]
+daily_cap = 10
+payees = ["scanner"]
