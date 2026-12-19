@@ -11,6 +11,7 @@ from typing import Any
 
 import httpx
 from stellar_sdk import (
+    Account,
     Address,
     Keypair,
     SorobanDataBuilder,
@@ -119,7 +120,9 @@ class Chain:
 
     def view(self, source: Keypair, contract: str, fn: str, args: list[sx.SCVal]) -> Any:
         """Read-only call: simulated, never sent."""
-        tx = self._builder(source).append_invoke_contract_function_op(contract, fn, args).build()
+        # Simulation ignores the sequence number, so there is no need to look it up.
+        builder = TransactionBuilder(Account(source.public_key, 0), self.passphrase, BASE_FEE)
+        tx = builder.append_invoke_contract_function_op(contract, fn, args).set_timeout(60).build()
         sim = self.server.simulate_transaction(tx)
         if sim.error:
             code = contract_error(sim.error)

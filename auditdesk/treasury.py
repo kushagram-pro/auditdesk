@@ -65,6 +65,9 @@ class Treasury:
     def close_engagement(self, eng_id: int) -> Receipt:
         return self._call("lead", "close_engagement", scval.to_uint64(eng_id))
 
+    def reclaim_engagement(self, eng_id: int) -> Receipt:
+        return self._call("client", "reclaim_engagement", scval.to_uint64(eng_id))
+
     def _post_args(
         self, eng_id: int, hirer: str, worker: str, amount: int, spec: bytes
     ) -> list[Any]:
