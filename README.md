@@ -121,6 +121,7 @@ Two of the Python tests compile and attack the sample vault. One of them fixes a
 - The rules cover five classes of mistake. Design flaws and economic attacks need a human.
 - Attacks are generated from function signatures. When an argument type is unknown or a contract needs a special setup, the finding is reported as "inconclusive" and left for a person.
 - "Reproduced" means the call went through and changed stored data. Some functions are open on purpose, such as a public counter, and will still be reported.
+- A scan of Stellar's official example contracts showed false alarms that are not fixed yet: `__check_auth` is flagged for missing authorisation, slippage bounds such as `min_a` are treated as amounts, and public counters are rated critical.
 - The Lead cannot pay for failed work, but it could delay paying for passed work. The client can reclaim unpaid money after seven days.
 - All agents run on one computer with keys in a git-ignored `.env` file. That suits testnet only.
 
