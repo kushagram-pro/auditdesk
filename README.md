@@ -4,6 +4,8 @@ An AI agent company that gets Soroban smart contracts ready for a security audit
 
 The agents hire and pay each other through one treasury contract on Stellar. The contract, not the Python code, enforces a daily budget per agent, a list of who each agent may pay, and payment only after review. **A finding is paid for only when its attack works.**
 
+**[See a recorded testnet run in your browser](https://kushagram-pro.github.io/auditdesk/)**
+
 ![The dashboard after a check of the sample vault](docs/dashboard.jpg)
 
 ## Why it exists

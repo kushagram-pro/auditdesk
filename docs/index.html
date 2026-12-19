@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuditDesk</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --ground: #dfe9e4;
+    --sheet: #f7faf8;
+    --ink: #10332a;
+    --soft: #4b685f;
+    --line: #b5c9c0;
+    --paid: #1b7350;
+    --held: #e0a82e;
+    --back: #c9d8d1;
+    --stop: #a92b2b;
+    --link: #1f4f8f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--ground); color: var(--ink);
+    font: 17px/1.5 Candara, Optima, "Gill Sans", "Trebuchet MS", sans-serif;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  main { max-width: 1180px; margin: 0 auto; padding: 28px 24px 80px; }
+  a { color: var(--link); text-underline-offset: 3px; }
+  h1 { font-size: 1.5rem; margin: 0; }
+  h2 { font-size: 1.15rem; margin: 0 0 10px; }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+
+  header { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: baseline; }
+  header p { margin: 0; color: var(--soft); }
+  header select { margin-left: auto; max-width: 320px; background: none; border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; }
+
+  form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 22px 0 8px; }
+  form input[type=text] { flex: 1 1 620px; min-width: 0; padding: 11px 14px; border: 2px solid var(--ink); border-radius: 4px; background: var(--sheet); }
+  form input::placeholder { color: var(--soft); }
+  button { cursor: pointer; border-radius: 4px; border: 1px solid var(--ink); background: none; padding: 4px 12px; }
+  button.main { background: var(--ink); color: var(--sheet); padding: 12px 22px; border-width: 2px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .options { display: flex; flex-wrap: wrap; gap: 4px 22px; color: var(--soft); }
+  .options label { cursor: pointer; }
+  #notice { margin: 14px 0 0; padding: 10px 14px; background: #f6dfdb; color: #6d1919; border-radius: 4px; white-space: pre-wrap; }
+  #notice.calm { background: var(--sheet); color: var(--ink); }
+
+  .pot { margin: 34px 0 40px; }
+  .pot-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin-bottom: 10px; }
+  .pot-title strong { font-size: 1.9rem; line-height: 1.15; font-weight: 600; max-width: 24ch; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 20px; align-self: end; }
+  .key span::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: 7px; vertical-align: -1px; background: var(--c); }
+  #bar { display: flex; height: 92px; background: var(--sheet); border: 2px solid var(--ink); }
+  #bar button {
+    flex: 0 0 auto; border: 0; border-right: 2px solid var(--ink); border-radius: 0; padding: 0 2px;
+    overflow: hidden; transition: background-color .5s; font-size: .95rem; min-width: 0;
+  }
+  #bar .held { background: var(--held); }
+  #bar .paid { background: var(--paid); color: #fff; }
+  #bar .back { background: repeating-linear-gradient(135deg, var(--back) 0 7px, var(--sheet) 7px 14px); }
+  #bar .lit { box-shadow: inset 0 0 0 4px var(--link); }
+  #rest { align-self: center; padding-left: 14px; color: var(--soft); white-space: nowrap; overflow: hidden; }
+
+  .columns { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 40px; align-items: start; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 600; color: var(--soft); border-bottom: 2px solid var(--ink); padding: 4px 10px 4px 0; }
+  td { border-bottom: 1px solid var(--line); padding: 9px 10px 9px 0; vertical-align: top; }
+  td.number, th.number { text-align: right; }
+  tr.lit td { background: #cfe0ee; }
+  .outcome { font-weight: 600; white-space: nowrap; }
+  .outcome.paid, .outcome.passed { color: var(--paid); }
+  .outcome.rejected, .outcome.failed { color: var(--stop); }
+  .links { display: block; font-size: .92rem; }
+  .links a { margin-right: 10px; }
+  code { font-family: Consolas, Menlo, monospace; font-size: .88em; }
+  section { margin-bottom: 40px; }
+  .empty { color: var(--soft); max-width: 60ch; }
+
+  .agent { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .agent small { color: var(--soft); font-size: .92rem; }
+  .agent.frozen b { color: var(--stop); }
+  .agent button { grid-row: span 2; align-self: center; }
+  .agent.frozen button { background: var(--stop); border-color: var(--stop); color: #fff; }
+
+  #refusals li { margin-bottom: 8px; }
+  #refusals b { color: var(--stop); }
+  ul { padding-left: 18px; margin: 0; }
+  #log { list-style: none; padding: 0; max-height: 460px; overflow: auto; border-top: 2px solid var(--ink); }
+  #log li { display: grid; grid-template-columns: 84px 1fr; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  #log .who { color: var(--soft); }
+  #files { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  #files button[aria-pressed=true] { background: var(--ink); color: var(--sheet); }
+  #file { background: var(--sheet); padding: 18px 20px; margin: 0; max-height: 560px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: .88rem/1.55 Consolas, Menlo, monospace; }
+
+  @media (max-width: 900px) {
+    .columns { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    #bar { height: 72px; }
+    #bar button { font-size: 0; }
+    header select { margin-left: 0; width: 100%; max-width: none; }
+    .pot-title strong { font-size: 1.5rem; }
+    main { padding: 20px 16px 60px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<style>#order, #order + p, .agent button, #files a, #runs { display: none !important; }
+#recorded { margin: 22px 0 0; padding: 12px 16px;
+  background: var(--sheet); border-radius: 4px; }</style>
+<script>
+const RECORDED = {"/api/state": "{\"agents\": [{\"name\": \"lead\", \"address\": \"GDE2NNOSTHIYGYJGQQWHHRPX4XQLAQ4OWJQ5WLQHRINYF3XSPKA5SH42\", \"cap\": 4000000000, \"spent\": 860000000, \"frozen\": false, \"jobs_done\": 0}, {\"name\": \"scanner\", \"address\": \"GDY3P3YJWBKECO2QLKGV4CDNMGL2RTJ5HPQSFDNHGJ5BIZ5IIFX2FV7Q\", \"cap\": 0, \"spent\": 0, \"frozen\": false, \"jobs_done\": 11}, {\"name\": \"tester\", \"address\": \"GBATOTDTQQ27LLDIAE3ESXCF4OBBKWSLRNPLXMZZIEITYY4AX4IIC7AB\", \"cap\": 0, \"spent\": 0, \"frozen\": false, \"jobs_done\": 2}, {\"name\": \"modeler\", \"address\": \"GDLY533DXKXSQFCWUSHD75KWAO5G2QURSPYHXFVC3RIAAVUVKFTFZAYD\", \"cap\": 0, \"spent\": 0, \"frozen\": false, \"jobs_done\": 2}, {\"name\": \"reviewer\", \"address\": \"GALJI6VKTXVBKOMFAVABSDHQ6IWUK4STBPEPGETFE26C6QYHX7KAJW7L\", \"cap\": 0, \"spent\": 0, \"frozen\": false, \"jobs_done\": 2}, {\"name\": \"rogue\", \"address\": \"GA463Q5THVVPO5RQ65NX2FJQSKGRIG57JMBGJKBSCCHPX3A6OVZKZGRA\", \"cap\": 100000000, \"spent\": 0, \"frozen\": false, \"jobs_done\": 0}], \"treasury\": \"CDNVFSXFTESV2MRHO7TITBJNXKX25BMFR4SL4LLEL3TUL7TPLYNQKFQA\", \"explorer\": \"https://stellar.expert/explorer/testnet\", \"busy\": false, \"notice\": \"\", \"runs\": [{\"id\": 8, \"target\": \"vulnerable_vault\", \"status\": \"done\", \"brain\": \"qwen2.5:7b-instruct through Ollama\", \"treasury\": \"CDNVFSXFTESV2MRHO7TITBJNXKX25BMFR4SL4LLEL3TUL7TPLYNQKFQA\", \"eng_id\": 3, \"pack\": \"pack\", \"started\": \"2026-12-19T08:03:36+00:00\", \"finished\": \"2026-12-19T08:06:51+00:00\"}]}", "/api/runs/8/log": {"entries": [{"id": 188, "run_id": 8, "at": "2026-12-19T08:03:41+00:00", "agent": "client", "kind": "opened", "text": "put 100 in escrow to check vulnerable-vault", "tx": "c1bcbcc35a6060a17eea181351f435dcee874e0aed7d1fc1457166ddb0b8fd19", "data": {"amount": 1000000000, "eng_id": 3}}, {"id": 189, "run_id": 8, "at": "2026-12-19T08:03:46+00:00", "agent": "lead", "kind": "posted", "text": "hired scanner for 5: tool run and rule checks", "tx": "0fe447f8a304bb1bc3b6bac660f29b47b05ba7a5f33ce5c6f6342b8a943ed941", "data": {"job_id": 12, "worker": "scanner", "amount": 50000000, "what": "tool run and rule checks"}}, {"id": 190, "run_id": 8, "at": "2026-12-19T08:03:46+00:00", "agent": "scanner", "kind": "working", "text": "running build, clippy, tests and the five rule checks", "tx": null, "data": {}}, {"id": 191, "run_id": 8, "at": "2026-12-19T08:04:02+00:00", "agent": "scanner", "kind": "submitted", "text": "delivered: tool run and rule checks", "tx": "2941e33e2f93e22a9605b37fe1ebbb6dc7d4046e8bf6c4b1d2b536ad7b06ca7d", "data": {"job_id": 12, "worker": "scanner", "amount": 50000000, "what": "tool run and rule checks"}}, {"id": 192, "run_id": 8, "at": "2026-12-19T08:04:06+00:00", "agent": "reviewer", "kind": "passed", "text": "passed tool run and rule checks: build passes and a second scan found the same 5 suspicions", "tx": "03604dd05a86d3674a953269021e3478439439d3cf4e9c1f5f87e58192021f43", "data": {"job_id": 12, "worker": "scanner", "amount": 50000000, "what": "tool run and rule checks"}}, {"id": 193, "run_id": 8, "at": "2026-12-19T08:04:11+00:00", "agent": "lead", "kind": "paid", "text": "paid scanner 5: tool run and rule checks", "tx": "bb1671c7460b6cf542bfdec8968f17c829accb448b3eb574f9c87a571871bfaf", "data": {"job_id": 12, "worker": "scanner", "amount": 50000000, "what": "tool run and rule checks"}}, {"id": 194, "run_id": 8, "at": "2026-12-19T08:04:16+00:00", "agent": "lead", "kind": "posted", "text": "hired modeler for 6: STRIDE threat model", "tx": "6bebceb521505fe3e2d2371d599b7f44d4b50dba3d76c9ba1082e35cbf75167e", "data": {"job_id": 13, "worker": "modeler", "amount": 60000000, "what": "STRIDE threat model"}}, {"id": 195, "run_id": 8, "at": "2026-12-19T08:04:16+00:00", "agent": "modeler", "kind": "working", "text": "modelling init", "tx": null, "data": {}}, {"id": 196, "run_id": 8, "at": "2026-12-19T08:04:16+00:00", "agent": "modeler", "kind": "working", "text": "modelling set_admin", "tx": null, "data": {}}, {"id": 197, "run_id": 8, "at": "2026-12-19T08:04:16+00:00", "agent": "modeler", "kind": "working", "text": "modelling deposit", "tx": null, "data": {}}, {"id": 198, "run_id": 8, "at": "2026-12-19T08:04:16+00:00", "agent": "modeler", "kind": "working", "text": "modelling withdraw", "tx": null, "data": {}}, {"id": 199, "run_id": 8, "at": "2026-12-19T08:04:16+00:00", "agent": "modeler", "kind": "working", "text": "modelling transfer_shares", "tx": null, "data": {}}, {"id": 200, "run_id": 8, "at": "2026-12-19T08:04:16+00:00", "agent": "modeler", "kind": "working", "text": "modelling lock", "tx": null, "data": {}}, {"id": 201, "run_id": 8, "at": "2026-12-19T08:04:16+00:00", "agent": "modeler", "kind": "working", "text": "modelling quote_fee", "tx": null, "data": {}}, {"id": 202, "run_id": 8, "at": "2026-12-19T08:04:16+00:00", "agent": "modeler", "kind": "working", "text": "modelling shares_of", "tx": null, "data": {}}, {"id": 203, "run_id": 8, "at": "2026-12-19T08:04:16+00:00", "agent": "modeler", "kind": "working", "text": "modelling admin", "tx": null, "data": {}}, {"id": 204, "run_id": 8, "at": "2026-12-19T08:04:22+00:00", "agent": "lead", "kind": "posted", "text": "hired scanner for 5: AD-01 `init` can be called again after setup", "tx": "e2765c29da90d191c4b06f278b30308f6527fb5783370c6b175925db3348ff00", "data": {"job_id": 14, "worker": "scanner", "amount": 50000000, "what": "AD-01 `init` can be called again after setup"}}, {"id": 205, "run_id": 8, "at": "2026-12-19T08:04:22+00:00", "agent": "modeler", "kind": "submitted", "text": "delivered: STRIDE threat model", "tx": "b5c412b0438f5640931ffb117e2e1167aeb565cc2a1d2ffb92dba0d9d0b1feb8", "data": {"job_id": 13, "worker": "modeler", "amount": 60000000, "what": "STRIDE threat model"}}, {"id": 206, "run_id": 8, "at": "2026-12-19T08:04:26+00:00", "agent": "reviewer", "kind": "passed", "text": "passed STRIDE threat model: covers all 9 public functions, all six categories and every finding", "tx": "8390cfbabe72d94216d565b67f0700ae4483cc6c175cfb932685950e5add9ef8", "data": {"job_id": 13, "worker": "modeler", "amount": 60000000, "what": "STRIDE threat model"}}, {"id": 207, "run_id": 8, "at": "2026-12-19T08:04:27+00:00", "agent": "scanner", "kind": "submitted", "text": "delivered: AD-01 `init` can be called again after setup", "tx": "8a1bf0e1d0950f668729efc03351eaf0f8f2170ae1ecbac6d6d838292c141f86", "data": {"job_id": 14, "worker": "scanner", "amount": 50000000, "what": "AD-01 `init` can be called again after setup"}}, {"id": 208, "run_id": 8, "at": "2026-12-19T08:04:27+00:00", "agent": "lead", "kind": "posted", "text": "hired scanner for 5: AD-02 `set_admin` changes state without asking for a signature", "tx": "d3b7234c89ec4da63abdacb2a551d6f46e035223906be07a727ec745da8966d2", "data": {"job_id": 15, "worker": "scanner", "amount": 50000000, "what": "AD-02 `set_admin` changes state without asking for a signature"}}, {"id": 209, "run_id": 8, "at": "2026-12-19T08:04:31+00:00", "agent": "lead", "kind": "posted", "text": "hired scanner for 4: AD-03 `transfer_shares` accepts a negative `amount`", "tx": "775697a3b62bfebe5d534bde9ac9a8d2364e4fb03324e7ccd60d04c684d54509", "data": {"job_id": 16, "worker": "scanner", "amount": 40000000, "what": "AD-03 `transfer_shares` accepts a negative `amount`"}}, {"id": 210, "run_id": 8, "at": "2026-12-19T08:04:31+00:00", "agent": "scanner", "kind": "submitted", "text": "delivered: AD-02 `set_admin` changes state without asking for a signature", "tx": "7a5507e9442c0a3eb0a048351176ba9508529a0d3f870d5b7217f062a487527e", "data": {"job_id": 15, "worker": "scanner", "amount": 50000000, "what": "AD-02 `set_admin` changes state without asking for a signature"}}, {"id": 211, "run_id": 8, "at": "2026-12-19T08:04:36+00:00", "agent": "scanner", "kind": "submitted", "text": "delivered: AD-03 `transfer_shares` accepts a negative `amount`", "tx": "fadba7685e897ccb0fab40441401606974aeba17505092a9cee5ad9677dcce71", "data": {"job_id": 16, "worker": "scanner", "amount": 40000000, "what": "AD-03 `transfer_shares` accepts a negative `amount`"}}, {"id": 212, "run_id": 8, "at": "2026-12-19T08:04:36+00:00", "agent": "lead", "kind": "posted", "text": "hired scanner for 4: AD-04 `quote_fee` may overflow on a large `amount`", "tx": "c5e177a6e0e66f0dfc62877afafb93f309055d9f46492e54cbbda482156551cd", "data": {"job_id": 17, "worker": "scanner", "amount": 40000000, "what": "AD-04 `quote_fee` may overflow on a large `amount`"}}, {"id": 213, "run_id": 8, "at": "2026-12-19T08:04:41+00:00", "agent": "lead", "kind": "posted", "text": "hired scanner for 3: AD-05 `lock` keeps `LockedUntil` in storage that expires", "tx": "1c0bf080adfa848515769eb1eb1bf8ecbb5ef0931f7b40b9b0e68e37f6105f99", "data": {"job_id": 18, "worker": "scanner", "amount": 30000000, "what": "AD-05 `lock` keeps `LockedUntil` in storage that expires"}}, {"id": 214, "run_id": 8, "at": "2026-12-19T08:04:41+00:00", "agent": "scanner", "kind": "submitted", "text": "delivered: AD-04 `quote_fee` may overflow on a large `amount`", "tx": "afe39615196d24793e814ef80783c8ad47b69e4d357e3df294c9b90000a968a7", "data": {"job_id": 17, "worker": "scanner", "amount": 40000000, "what": "AD-04 `quote_fee` may overflow on a large `amount`"}}, {"id": 215, "run_id": 8, "at": "2026-12-19T08:04:46+00:00", "agent": "lead", "kind": "posted", "text": "hired tester for 8: proof-of-concept tests", "tx": "158486a5e8eed116ffb82d10a42a5d53651541e7e9d40d97760e8b8b74031233", "data": {"job_id": 19, "worker": "tester", "amount": 80000000, "what": "proof-of-concept tests"}}, {"id": 216, "run_id": 8, "at": "2026-12-19T08:04:46+00:00", "agent": "tester", "kind": "working", "text": "writing an attack for each of 5 suspicions", "tx": null, "data": {}}, {"id": 217, "run_id": 8, "at": "2026-12-19T08:04:47+00:00", "agent": "scanner", "kind": "submitted", "text": "delivered: AD-05 `lock` keeps `LockedUntil` in storage that expires", "tx": "0fb08727374275c44011a2bd3abb0fdb36b13ff381179cf7d59c577b39578455", "data": {"job_id": 18, "worker": "scanner", "amount": 30000000, "what": "AD-05 `lock` keeps `LockedUntil` in storage that expires"}}, {"id": 218, "run_id": 8, "at": "2026-12-19T08:04:51+00:00", "agent": "lead", "kind": "paid", "text": "paid modeler 6: STRIDE threat model", "tx": "0aad6e230ce2f21d6b2029a0a08f8367010b9f76f43ccfbe4dfd6f9dc8313516", "data": {"job_id": 13, "worker": "modeler", "amount": 60000000, "what": "STRIDE threat model"}}, {"id": 219, "run_id": 8, "at": "2026-12-19T08:05:11+00:00", "agent": "tester", "kind": "submitted", "text": "delivered: proof-of-concept tests", "tx": "ce2535e8799728604cc9bc15c8f137bb368230552933a090fb8709c98b835466", "data": {"job_id": 19, "worker": "tester", "amount": 80000000, "what": "proof-of-concept tests"}}, {"id": 220, "run_id": 8, "at": "2026-12-19T08:05:11+00:00", "agent": "reviewer", "kind": "working", "text": "running every attack again on a fresh copy", "tx": null, "data": {}}, {"id": 221, "run_id": 8, "at": "2026-12-19T08:05:27+00:00", "agent": "reviewer", "kind": "verdict", "text": "AD-01 reproduced: `init` can be called again after setup", "tx": null, "data": {"verdict": "reproduced", "id": "AD-01"}}, {"id": 222, "run_id": 8, "at": "2026-12-19T08:05:27+00:00", "agent": "reviewer", "kind": "verdict", "text": "AD-02 reproduced: `set_admin` changes state without asking for a signature", "tx": null, "data": {"verdict": "reproduced", "id": "AD-02"}}, {"id": 223, "run_id": 8, "at": "2026-12-19T08:05:27+00:00", "agent": "reviewer", "kind": "verdict", "text": "AD-03 reproduced: `transfer_shares` accepts a negative `amount`", "tx": null, "data": {"verdict": "reproduced", "id": "AD-03"}}, {"id": 224, "run_id": 8, "at": "2026-12-19T08:05:27+00:00", "agent": "reviewer", "kind": "verdict", "text": "AD-04 not reproduced: `quote_fee` may overflow on a large `amount`", "tx": null, "data": {"verdict": "not reproduced", "id": "AD-04"}}, {"id": 225, "run_id": 8, "at": "2026-12-19T08:05:27+00:00", "agent": "reviewer", "kind": "verdict", "text": "AD-05 reproduced: `lock` keeps `LockedUntil` in storage that expires", "tx": null, "data": {"verdict": "reproduced", "id": "AD-05"}}, {"id": 226, "run_id": 8, "at": "2026-12-19T08:05:31+00:00", "agent": "reviewer", "kind": "passed", "text": "passed proof-of-concept tests: 5 of 5 tests gave a clear answer", "tx": "1448893fabb1b557c19944b520f17df5b93714de1c268c44cbb044a392d3b5c8", "data": {"job_id": 19, "worker": "tester", "amount": 80000000, "what": "proof-of-concept tests"}}, {"id": 227, "run_id": 8, "at": "2026-12-19T08:05:36+00:00", "agent": "reviewer", "kind": "passed", "text": "passed AD-02 `set_admin` changes state without asking for a signature: reproduced", "tx": "e0bfb89ea008918fa6201c0d5bd4f4b98bda0c4fee239db723728c0da23d6f15", "data": {"job_id": 15, "worker": "scanner", "amount": 50000000, "what": "AD-02 `set_admin` changes state without asking for a signature"}}, {"id": 228, "run_id": 8, "at": "2026-12-19T08:05:36+00:00", "agent": "lead", "kind": "paid", "text": "paid tester 8: proof-of-concept tests", "tx": "6fff8fae3c9a3fcc6370caaa4bab29a921a0fc61d224a73d72a92aaa46d08396", "data": {"job_id": 19, "worker": "tester", "amount": 80000000, "what": "proof-of-concept tests"}}, {"id": 229, "run_id": 8, "at": "2026-12-19T08:05:41+00:00", "agent": "reviewer", "kind": "passed", "text": "passed AD-01 `init` can be called again after setup: reproduced", "tx": "cd8ccbac6c9c5421a481f3ba1606921d6ea8fd11ad3b6cda01436812b3eeede0", "data": {"job_id": 14, "worker": "scanner", "amount": 50000000, "what": "AD-01 `init` can be called again after setup"}}, {"id": 230, "run_id": 8, "at": "2026-12-19T08:05:41+00:00", "agent": "lead", "kind": "paid", "text": "paid scanner 5: AD-02 `set_admin` changes state without asking for a signature", "tx": "afa235e8a94ab09a2935606704161609c104ed04fe7ad6cbe8c2c2c3e94273f8", "data": {"job_id": 15, "worker": "scanner", "amount": 50000000, "what": "AD-02 `set_admin` changes state without asking for a signature"}}, {"id": 231, "run_id": 8, "at": "2026-12-19T08:05:46+00:00", "agent": "reviewer", "kind": "failed", "text": "failed AD-04 `quote_fee` may overflow on a large `amount`: not reproduced", "tx": "5fd56b7790f603cca6a541be28c9f8566d3da0eb29d000f4ca3453764a792cb1", "data": {"job_id": 17, "worker": "scanner", "amount": 40000000, "what": "AD-04 `quote_fee` may overflow on a large `amount`"}}, {"id": 232, "run_id": 8, "at": "2026-12-19T08:05:46+00:00", "agent": "lead", "kind": "paid", "text": "paid scanner 5: AD-01 `init` can be called again after setup", "tx": "d4408ea5825d569727168cdbb6a7cd8fce6fe583b69f46fbb69f7049883a54d7", "data": {"job_id": 14, "worker": "scanner", "amount": 50000000, "what": "AD-01 `init` can be called again after setup"}}, {"id": 233, "run_id": 8, "at": "2026-12-19T08:05:51+00:00", "agent": "reviewer", "kind": "passed", "text": "passed AD-05 `lock` keeps `LockedUntil` in storage that expires: reproduced", "tx": "2038d58d5ac0f2c2b89804470495278a175377f155d222f98c68f390eaaa8673", "data": {"job_id": 18, "worker": "scanner", "amount": 30000000, "what": "AD-05 `lock` keeps `LockedUntil` in storage that expires"}}, {"id": 234, "run_id": 8, "at": "2026-12-19T08:05:52+00:00", "agent": "lead", "kind": "rejected", "text": "rejected AD-04 `quote_fee` may overflow on a large `amount`: 4 back in the pot", "tx": "fc19a913614fe468a7957a4f724a458d347a47bed210d9af55e39268d1ab3c87", "data": {"job_id": 17, "worker": "scanner", "amount": 40000000, "what": "AD-04 `quote_fee` may overflow on a large `amount`"}}, {"id": 235, "run_id": 8, "at": "2026-12-19T08:05:56+00:00", "agent": "lead", "kind": "paid", "text": "paid scanner 3: AD-05 `lock` keeps `LockedUntil` in storage that expires", "tx": "b1d606a5ef62c7a81b9b16c92191ade6743c5f1a8ec84ce594878f0f256ffbc1", "data": {"job_id": 18, "worker": "scanner", "amount": 30000000, "what": "AD-05 `lock` keeps `LockedUntil` in storage that expires"}}, {"id": 236, "run_id": 8, "at": "2026-12-19T08:05:56+00:00", "agent": "reviewer", "kind": "passed", "text": "passed AD-03 `transfer_shares` accepts a negative `amount`: reproduced", "tx": "0a8a982e8f18263428c238394190691b84b7c14fd0b9cd869edf93e0f5a6d2cc", "data": {"job_id": 16, "worker": "scanner", "amount": 40000000, "what": "AD-03 `transfer_shares` accepts a negative `amount`"}}, {"id": 237, "run_id": 8, "at": "2026-12-19T08:06:01+00:00", "agent": "lead", "kind": "paid", "text": "paid scanner 4: AD-03 `transfer_shares` accepts a negative `amount`", "tx": "fbf332488d73402cc18f723dca45bd8b59b7b5e73d735d1009b0c56c31e70e52", "data": {"job_id": 16, "worker": "scanner", "amount": 40000000, "what": "AD-03 `transfer_shares` accepts a negative `amount`"}}, {"id": 238, "run_id": 8, "at": "2026-12-19T08:06:07+00:00", "agent": "lead", "kind": "posted", "text": "hired reviewer for 6: independent review", "tx": "3fa94069c1279029ad268a5607311c4a83fae01e852bba59fa7ea5f53961b9e5", "data": {"job_id": 20, "worker": "reviewer", "amount": 60000000, "what": "independent review"}}, {"id": 239, "run_id": 8, "at": "2026-12-19T08:06:11+00:00", "agent": "reviewer", "kind": "submitted", "text": "delivered: independent review", "tx": "214eae25d090a8ff18897e780beda6576a692944ae200fe506917c7094e0e020", "data": {"job_id": 20, "worker": "reviewer", "amount": 60000000, "what": "independent review"}}, {"id": 240, "run_id": 8, "at": "2026-12-19T08:06:16+00:00", "agent": "lead", "kind": "paid", "text": "paid reviewer 6: independent review", "tx": "7862b18f7e977f120d3404be4b3a95cf92ed38fda8dea46b5975462d1e1c4686", "data": {"job_id": 20, "worker": "reviewer", "amount": 60000000, "what": "independent review"}}, {"id": 241, "run_id": 8, "at": "2026-12-19T08:06:16+00:00", "agent": "lead", "kind": "working", "text": "writing up AD-01 for the remediation plan", "tx": null, "data": {}}, {"id": 242, "run_id": 8, "at": "2026-12-19T08:06:16+00:00", "agent": "lead", "kind": "working", "text": "writing up AD-02 for the remediation plan", "tx": null, "data": {}}, {"id": 243, "run_id": 8, "at": "2026-12-19T08:06:16+00:00", "agent": "lead", "kind": "working", "text": "writing up AD-03 for the remediation plan", "tx": null, "data": {}}, {"id": 244, "run_id": 8, "at": "2026-12-19T08:06:16+00:00", "agent": "lead", "kind": "working", "text": "writing up AD-05 for the remediation plan", "tx": null, "data": {}}, {"id": 245, "run_id": 8, "at": "2026-12-19T08:06:21+00:00", "agent": "rogue", "kind": "refused", "text": "tried to spend 500: refused, OverBudget", "tx": "70372382cfe54a179c0274b3074e09231ba901e1f9d87e5d827e03bbfaf3da3a", "data": {"error": "OverBudget", "code": 3}}, {"id": 246, "run_id": 8, "at": "2026-12-19T08:06:27+00:00", "agent": "rogue", "kind": "refused", "text": "tried to pay an account not on its list: refused, NotAllowed", "tx": "1f3f717e8e7b38f86e0989850902e49adabed702e3cca31f01a0eb654fe5e144", "data": {"error": "NotAllowed", "code": 4}}, {"id": 247, "run_id": 8, "at": "2026-12-19T08:06:31+00:00", "agent": "rogue", "kind": "refused", "text": "tried to use the Lead's pot: refused, NotLead", "tx": "43dc77bfc2d79b76b6ee47d1a961c484fc57a3f548112d7ebeb3c694fa1a37bd", "data": {"error": "NotLead", "code": 8}}, {"id": 248, "run_id": 8, "at": "2026-12-19T08:06:36+00:00", "agent": "admin", "kind": "frozen", "text": "froze the rogue", "tx": "cb866a431bdd175b085a5a426b43d07c26f08878a8f50face64dec1e7d1b0801", "data": {}}, {"id": 249, "run_id": 8, "at": "2026-12-19T08:06:42+00:00", "agent": "rogue", "kind": "refused", "text": "tried again while frozen: refused, Frozen", "tx": "46179cb15d42b72437724d3f2f40b706ade9a2e0a738504e1095ce49c83e2da2", "data": {"error": "Frozen", "code": 2}}, {"id": 250, "run_id": 8, "at": "2026-12-19T08:06:46+00:00", "agent": "admin", "kind": "unfrozen", "text": "unfroze the rogue for the next demo", "tx": "bf45a9f246e7880d1a0765bd0abbc96f0aec566d311a1711f0ee830ebe78849a", "data": {}}, {"id": 251, "run_id": 8, "at": "2026-12-19T08:06:51+00:00", "agent": "lead", "kind": "closed", "text": "returned 58 unspent to the client", "tx": "d7641fab4b87f193cfc6bfab75f5dcdf0dbd042a092dd3bd6d07ab9d6e32bce2", "data": {"amount": 580000000}}, {"id": 252, "run_id": 8, "at": "2026-12-19T08:06:51+00:00", "agent": "lead", "kind": "pack", "text": "readiness pack is ready", "tx": null, "data": {}}], "run": {"id": 8, "target": "vulnerable_vault", "status": "done", "brain": "qwen2.5:7b-instruct through Ollama", "treasury": "CDNVFSXFTESV2MRHO7TITBJNXKX25BMFR4SL4LLEL3TUL7TPLYNQKFQA", "eng_id": 3, "pack": "pack", "started": "2026-12-19T08:03:36+00:00", "finished": "2026-12-19T08:06:51+00:00"}}, "/api/runs/8/chain": "[{\"name\":\"engagement_opened\",\"tx\":\"c1bcbcc35a6060a17eea181351f435dcee874e0aed7d1fc1457166ddb0b8fd19\",\"ledger\":6328753,\"at\":\"2026-12-19T08:03:40+00:00\"},{\"name\":\"job_posted\",\"tx\":\"0fe447f8a304bb1bc3b6bac660f29b47b05ba7a5f33ce5c6f6342b8a943ed941\",\"ledger\":6328754,\"at\":\"2026-12-19T08:03:45+00:00\"},{\"name\":\"job_submitted\",\"tx\":\"2941e33e2f93e22a9605b37fe1ebbb6dc7d4046e8bf6c4b1d2b536ad7b06ca7d\",\"ledger\":6328757,\"at\":\"2026-12-19T08:04:00+00:00\"},{\"name\":\"job_reviewed\",\"tx\":\"03604dd05a86d3674a953269021e3478439439d3cf4e9c1f5f87e58192021f43\",\"ledger\":6328758,\"at\":\"2026-12-19T08:04:05+00:00\"},{\"name\":\"job_paid\",\"tx\":\"bb1671c7460b6cf542bfdec8968f17c829accb448b3eb574f9c87a571871bfaf\",\"ledger\":6328759,\"at\":\"2026-12-19T08:04:10+00:00\"},{\"name\":\"job_posted\",\"tx\":\"6bebceb521505fe3e2d2371d599b7f44d4b50dba3d76c9ba1082e35cbf75167e\",\"ledger\":6328760,\"at\":\"2026-12-19T08:04:15+00:00\"},{\"name\":\"job_submitted\",\"tx\":\"b5c412b0438f5640931ffb117e2e1167aeb565cc2a1d2ffb92dba0d9d0b1feb8\",\"ledger\":6328761,\"at\":\"2026-12-19T08:04:20+00:00\"},{\"name\":\"job_posted\",\"tx\":\"e2765c29da90d191c4b06f278b30308f6527fb5783370c6b175925db3348ff00\",\"ledger\":6328761,\"at\":\"2026-12-19T08:04:20+00:00\"},{\"name\":\"job_posted\",\"tx\":\"d3b7234c89ec4da63abdacb2a551d6f46e035223906be07a727ec745da8966d2\",\"ledger\":6328762,\"at\":\"2026-12-19T08:04:25+00:00\"},{\"name\":\"job_reviewed\",\"tx\":\"8390cfbabe72d94216d565b67f0700ae4483cc6c175cfb932685950e5add9ef8\",\"ledger\":6328762,\"at\":\"2026-12-19T08:04:25+00:00\"},{\"name\":\"job_submitted\",\"tx\":\"8a1bf0e1d0950f668729efc03351eaf0f8f2170ae1ecbac6d6d838292c141f86\",\"ledger\":6328762,\"at\":\"2026-12-19T08:04:25+00:00\"},{\"name\":\"job_posted\",\"tx\":\"775697a3b62bfebe5d534bde9ac9a8d2364e4fb03324e7ccd60d04c684d54509\",\"ledger\":6328763,\"at\":\"2026-12-19T08:04:30+00:00\"},{\"name\":\"job_submitted\",\"tx\":\"7a5507e9442c0a3eb0a048351176ba9508529a0d3f870d5b7217f062a487527e\",\"ledger\":6328763,\"at\":\"2026-12-19T08:04:30+00:00\"},{\"name\":\"job_posted\",\"tx\":\"c5e177a6e0e66f0dfc62877afafb93f309055d9f46492e54cbbda482156551cd\",\"ledger\":6328764,\"at\":\"2026-12-19T08:04:35+00:00\"},{\"name\":\"job_submitted\",\"tx\":\"fadba7685e897ccb0fab40441401606974aeba17505092a9cee5ad9677dcce71\",\"ledger\":6328764,\"at\":\"2026-12-19T08:04:35+00:00\"},{\"name\":\"job_posted\",\"tx\":\"1c0bf080adfa848515769eb1eb1bf8ecbb5ef0931f7b40b9b0e68e37f6105f99\",\"ledger\":6328765,\"at\":\"2026-12-19T08:04:40+00:00\"},{\"name\":\"job_submitted\",\"tx\":\"afe39615196d24793e814ef80783c8ad47b69e4d357e3df294c9b90000a968a7\",\"ledger\":6328765,\"at\":\"2026-12-19T08:04:40+00:00\"},{\"name\":\"job_posted\",\"tx\":\"158486a5e8eed116ffb82d10a42a5d53651541e7e9d40d97760e8b8b74031233\",\"ledger\":6328766,\"at\":\"2026-12-19T08:04:45+00:00\"},{\"name\":\"job_submitted\",\"tx\":\"0fb08727374275c44011a2bd3abb0fdb36b13ff381179cf7d59c577b39578455\",\"ledger\":6328766,\"at\":\"2026-12-19T08:04:45+00:00\"},{\"name\":\"job_paid\",\"tx\":\"0aad6e230ce2f21d6b2029a0a08f8367010b9f76f43ccfbe4dfd6f9dc8313516\",\"ledger\":6328767,\"at\":\"2026-12-19T08:04:50+00:00\"},{\"name\":\"job_submitted\",\"tx\":\"ce2535e8799728604cc9bc15c8f137bb368230552933a090fb8709c98b835466\",\"ledger\":6328771,\"at\":\"2026-12-19T08:05:10+00:00\"},{\"name\":\"job_reviewed\",\"tx\":\"1448893fabb1b557c19944b520f17df5b93714de1c268c44cbb044a392d3b5c8\",\"ledger\":6328775,\"at\":\"2026-12-19T08:05:30+00:00\"},{\"name\":\"job_reviewed\",\"tx\":\"e0bfb89ea008918fa6201c0d5bd4f4b98bda0c4fee239db723728c0da23d6f15\",\"ledger\":6328776,\"at\":\"2026-12-19T08:05:35+00:00\"},{\"name\":\"job_paid\",\"tx\":\"6fff8fae3c9a3fcc6370caaa4bab29a921a0fc61d224a73d72a92aaa46d08396\",\"ledger\":6328776,\"at\":\"2026-12-19T08:05:35+00:00\"},{\"name\":\"job_reviewed\",\"tx\":\"cd8ccbac6c9c5421a481f3ba1606921d6ea8fd11ad3b6cda01436812b3eeede0\",\"ledger\":6328777,\"at\":\"2026-12-19T08:05:40+00:00\"},{\"name\":\"job_paid\",\"tx\":\"afa235e8a94ab09a2935606704161609c104ed04fe7ad6cbe8c2c2c3e94273f8\",\"ledger\":6328777,\"at\":\"2026-12-19T08:05:40+00:00\"},{\"name\":\"job_reviewed\",\"tx\":\"5fd56b7790f603cca6a541be28c9f8566d3da0eb29d000f4ca3453764a792cb1\",\"ledger\":6328778,\"at\":\"2026-12-19T08:05:45+00:00\"},{\"name\":\"job_paid\",\"tx\":\"d4408ea5825d569727168cdbb6a7cd8fce6fe583b69f46fbb69f7049883a54d7\",\"ledger\":6328778,\"at\":\"2026-12-19T08:05:45+00:00\"},{\"name\":\"job_rejected\",\"tx\":\"fc19a913614fe468a7957a4f724a458d347a47bed210d9af55e39268d1ab3c87\",\"ledger\":6328779,\"at\":\"2026-12-19T08:05:50+00:00\"},{\"name\":\"job_reviewed\",\"tx\":\"2038d58d5ac0f2c2b89804470495278a175377f155d222f98c68f390eaaa8673\",\"ledger\":6328779,\"at\":\"2026-12-19T08:05:50+00:00\"},{\"name\":\"job_reviewed\",\"tx\":\"0a8a982e8f18263428c238394190691b84b7c14fd0b9cd869edf93e0f5a6d2cc\",\"ledger\":6328780,\"at\":\"2026-12-19T08:05:55+00:00\"},{\"name\":\"job_paid\",\"tx\":\"b1d606a5ef62c7a81b9b16c92191ade6743c5f1a8ec84ce594878f0f256ffbc1\",\"ledger\":6328780,\"at\":\"2026-12-19T08:05:55+00:00\"},{\"name\":\"job_paid\",\"tx\":\"fbf332488d73402cc18f723dca45bd8b59b7b5e73d735d1009b0c56c31e70e52\",\"ledger\":6328781,\"at\":\"2026-12-19T08:06:00+00:00\"},{\"name\":\"job_posted\",\"tx\":\"3fa94069c1279029ad268a5607311c4a83fae01e852bba59fa7ea5f53961b9e5\",\"ledger\":6328782,\"at\":\"2026-12-19T08:06:05+00:00\"},{\"name\":\"job_submitted\",\"tx\":\"214eae25d090a8ff18897e780beda6576a692944ae200fe506917c7094e0e020\",\"ledger\":6328783,\"at\":\"2026-12-19T08:06:10+00:00\"},{\"name\":\"job_paid\",\"tx\":\"7862b18f7e977f120d3404be4b3a95cf92ed38fda8dea46b5975462d1e1c4686\",\"ledger\":6328784,\"at\":\"2026-12-19T08:06:15+00:00\"},{\"name\":\"engagement_closed\",\"tx\":\"d7641fab4b87f193cfc6bfab75f5dcdf0dbd042a092dd3bd6d07ab9d6e32bce2\",\"ledger\":6328791,\"at\":\"2026-12-19T08:06:50+00:00\"}]", "/api/runs/8/pack": "[\"README.md\", \"auditdesk_poc.rs\", \"findings.json\", \"findings.md\", \"receipts.json\", \"receipts.md\", \"remediation-plan.md\", \"threat-model.md\", \"tool-results.md\"]", "/api/runs/8/pack/README.md": "# Audit-readiness pack: vulnerable-vault\n\n`vulnerable-vault` is not ready for an audit yet. 4 findings were proved by a working attack. Start with AD-01: `init` can be called again after setup. 1 suspicion did not survive testing.\n\n| Id | Severity | Finding | Where | Test result |\n| --- | --- | --- | --- | --- |\n| AD-01 | critical | `init` can be called again after setup | `src/lib.rs:38` | reproduced |\n| AD-02 | critical | `set_admin` changes state without asking for a signature | `src/lib.rs:44` | reproduced |\n| AD-03 | high | `transfer_shares` accepts a negative `amount` | `src/lib.rs:87` | reproduced |\n| AD-04 | high | `quote_fee` may overflow on a large `amount` | `src/lib.rs:112` | not reproduced |\n| AD-05 | medium | `lock` keeps `LockedUntil` in storage that expires | `src/lib.rs:104` | reproduced |\n\n## In this pack\n\n- `findings.md`: each finding with its cause and test result\n- `remediation-plan.md`: what to fix, in order\n- `threat-model.md`: STRIDE notes for every public function\n- `tool-results.md`: build, clippy and your own tests\n- `auditdesk_poc.rs`: one attack per finding, ready to run\n- `receipts.md`: what each agent was paid, with transaction links\n\nTo run the attacks yourself, copy `auditdesk_poc.rs` into the contract's `src` folder, add `#[cfg(test)] mod auditdesk_poc;` to `lib.rs`, and run `cargo test --features soroban-sdk/testutils`. A test passes while its bug exists.\n\n## What this is not\n\nThis pack prepares a contract for a professional audit and does not replace one. It covers five classes of mistake that can be tested by machine. Design flaws, economic attacks and anything outside those classes need a human auditor.\n\nNotes by: qwen2.5:7b-instruct through Ollama. They are labelled where they appear, and no finding, fix, test result\nor payment depends on them.\n", "/api/runs/8/pack/auditdesk_poc.rs": "//! Proof-of-concept tests written by AuditDesk.\n//!\n//! Each test attacks the contract and passes while the bug exists. After a fix\n//! it should fail: turn its check around then and keep it as a regression test.\n#![cfg(test)]\n#![allow(unused_imports, dead_code, clippy::all)]\nextern crate std;\n\nuse crate::*;\nuse soroban_sdk::testutils::storage::{Instance as _, Persistent as _, Temporary as _};\nuse soroban_sdk::testutils::{Address as _, Ledger as _};\nuse soroban_sdk::xdr::ScVal;\n\nfn verdict(id: &str, reproduced: bool, what: &str) {\n    let word = if reproduced { \"REPRODUCED\" } else { \"NOT_REPRODUCED\" };\n    std::println!(\"\\nAUDITDESK {id} {word}\");\n    assert!(reproduced, \"{id}: not reproduced, expected that {what}\");\n}\n\nfn negative(value: &ScVal) -> bool {\n    match value {\n        ScVal::I32(n) => *n \u003c 0,\n        ScVal::I64(n) => *n \u003c 0,\n        ScVal::I128(n) => n.hi \u003c 0,\n        ScVal::Vec(Some(items)) => items.iter().any(negative),\n        ScVal::Map(Some(items)) => items.iter().any(|e| negative(&e.val)),\n        _ => false,\n    }\n}\n\n/// A freshly deployed contract, set up by `admin`, with funded users.\nstruct VaultWorld {\n    env: soroban_sdk::Env,\n    id: soroban_sdk::Address,\n    token: soroban_sdk::Address,\n    admin: soroban_sdk::Address,\n    alice: soroban_sdk::Address,\n    bob: soroban_sdk::Address,\n    mallory: soroban_sdk::Address,\n}\n\nimpl VaultWorld {\n    fn new() -> Self {\n        let env = soroban_sdk::Env::default();\n        env.mock_all_auths_allowing_non_root_auth();\n        env.ledger().with_mut(|l| {\n            l.timestamp = 1_766_000_000;\n            l.sequence_number = 1_000;\n            l.min_persistent_entry_ttl = 1_000_000;\n            l.max_entry_ttl = 6_000_000;\n        });\n        let person = || soroban_sdk::Address::generate(&env);\n        let (admin, alice, bob, mallory) = (person(), person(), person(), person());\n        let token = env.register_stellar_asset_contract_v2(admin.clone()).address();\n        let mut w = Self { id: token.clone(), env, token, admin, alice, bob, mallory };\n        w.id = w.env.register(Vault, ());\n        let mint = soroban_sdk::token::StellarAssetClient::new(&w.env, &w.token);\n        for who in [&w.alice, &w.bob, &w.id] {\n            mint.mint(who, &1_000_000);\n        }\n        let _ = w.client().try_init(&w.admin.clone(), &w.token.clone());\n        let _ = w.client().try_deposit(&w.alice.clone(), &1000i128);\n        w\n    }\n\n    fn client(&self) -> VaultClient\u003c'_> {\n        VaultClient::new(&self.env, &self.id)\n    }\n\n    /// Everything the contract stores, and the tokens it holds.\n    fn state(&self) -> (std::vec::Vec\u003cScVal>, i128) {\n        let stored = self.env.as_contract(&self.id, || {\n            let s = self.env.storage();\n            [s.instance().all(), s.persistent().all(), s.temporary().all()]\n                .iter()\n                .map(|m| ScVal::try_from(m).unwrap())\n                .collect()\n        });\n        let held = soroban_sdk::token::TokenClient::new(&self.env, &self.token).balance(&self.id);\n        (stored, held)\n    }\n\n    fn has_negative_number(&self) -> bool {\n        self.state().0.iter().any(negative)\n    }\n\n    /// Temporary entries the contract can still read.\n    fn temporary_entries(&self) -> usize {\n        self.env.as_contract(&self.id, || {\n            let s = self.env.storage().temporary();\n            s.all().keys().iter().filter(|key| s.has(key)).count()\n        })\n    }\n}\n\n\n/// AD-01 (critical): `init` can be called again after setup.\n/// src/lib.rs:38\n#[test]\nfn ad_01_reinitialisation() {\n    let w = VaultWorld::new();\n    let before = w.state();\n    let accepted = matches!(w.client().try_init(&w.mallory.clone(), &w.token.clone()), Ok(Ok(_)));\n    // The attack only counts if the real admin did not have to sign it.\n    let admin_signed = w.env.auths().iter().any(|(who, _)| *who == w.admin);\n    verdict(\"AD-01\", accepted && !admin_signed && w.state() != before, \"setup ran a second time\");\n}\n\n\n/// AD-02 (critical): `set_admin` changes state without asking for a signature.\n/// src/lib.rs:44\n#[test]\nfn ad_02_missing_auth() {\n    let w = VaultWorld::new();\n    let before = w.state();\n    // Nobody has signed anything from here on.\n    w.env.set_auths(&[]);\n    let accepted = matches!(w.client().try_set_admin(&w.mallory.clone()), Ok(Ok(_)));\n    verdict(\"AD-02\", accepted && w.state() != before, \"an unsigned call changed the contract\");\n}\n\n\n/// AD-03 (high): `transfer_shares` accepts a negative `amount`.\n/// src/lib.rs:87\n#[test]\nfn ad_03_unchecked_sign() {\n    let w = VaultWorld::new();\n    let before = w.state();\n    let accepted = matches!(w.client().try_transfer_shares(&w.alice.clone(), &w.bob.clone(), &(-500i128)), Ok(Ok(_)));\n    verdict(\"AD-03\", accepted && w.state() != before, \"a negative amount changed the books\");\n}\n\n\n/// AD-04 (high): `quote_fee` may overflow on a large `amount`.\n/// src/lib.rs:112\n#[test]\nfn ad_04_overflow() {\n    // Whatever the factor is, one of these sizes makes a wrapped result negative.\n    let wrapped = (0..64).any(|shift| {\n        let w = VaultWorld::new();\n        let huge = i128::MAX >> shift;\n        matches!(w.client().try_quote_fee(&huge), Ok(Ok(result)) if result \u003c 0)\n    });\n    verdict(\"AD-04\", wrapped, \"a huge input wrapped around to a negative number\");\n}\n\n\n/// AD-05 (medium): `lock` keeps `LockedUntil` in storage that expires.\n/// src/lib.rs:104\n#[test]\nfn ad_05_expiring_state() {\n    let w = VaultWorld::new();\n    let _ = w.client().try_lock(&w.alice.clone(), &(w.env.ledger().timestamp() + 30 * 86_400));\n    let stored = w.temporary_entries();\n    w.env.ledger().with_mut(|l| {\n        l.sequence_number += 7 * 17_280;\n        l.timestamp += 7 * 86_400;\n    });\n    let left = w.temporary_entries();\n    verdict(\"AD-05\", stored > 0 && left \u003c stored, \"the record was gone a week later\");\n}\n", "/api/runs/8/pack/findings.json": "[\n  {\n    \"id\": \"AD-01\",\n    \"rule\": \"reinitialisation\",\n    \"severity\": \"critical\",\n    \"title\": \"`init` can be called again after setup\",\n    \"contract\": \"Vault\",\n    \"function\": \"init\",\n    \"param\": null,\n    \"file\": \"src/lib.rs\",\n    \"line\": 38,\n    \"why\": \"Whoever calls it later replaces the settings made at launch, including the admin, and takes the contract over.\",\n    \"fix\": \"Move the setup into `__constructor`, which runs once at deployment, or return an error when the admin key already exists.\",\n    \"verdict\": \"reproduced\",\n    \"note\": \"\"\n  },\n  {\n    \"id\": \"AD-02\",\n    \"rule\": \"missing-auth\",\n    \"severity\": \"critical\",\n    \"title\": \"`set_admin` changes state without asking for a signature\",\n    \"contract\": \"Vault\",\n    \"function\": \"set_admin\",\n    \"param\": null,\n    \"file\": \"src/lib.rs\",\n    \"line\": 44,\n    \"why\": \"Anyone can send this call, so anyone can change the contract's stored data or move its tokens.\",\n    \"fix\": \"Load the account that is allowed to do this from storage and call `require_auth()` on it before the first write.\",\n    \"verdict\": \"reproduced\",\n    \"note\": \"\"\n  },\n  {\n    \"id\": \"AD-03\",\n    \"rule\": \"unchecked-sign\",\n    \"severity\": \"high\",\n    \"title\": \"`transfer_shares` accepts a negative `amount`\",\n    \"contract\": \"Vault\",\n    \"function\": \"transfer_shares\",\n    \"param\": \"amount\",\n    \"file\": \"src/lib.rs\",\n    \"line\": 87,\n    \"why\": \"Signed amounts can be negative. A negative transfer or withdrawal runs the arithmetic backwards and takes value from the other side.\",\n    \"fix\": \"Return an error when the amount is zero or less, before any storage is read or written.\",\n    \"verdict\": \"reproduced\",\n    \"note\": \"\"\n  },\n  {\n    \"id\": \"AD-04\",\n    \"rule\": \"overflow\",\n    \"severity\": \"high\",\n    \"title\": \"`quote_fee` may overflow on a large `amount`\",\n    \"contract\": \"Vault\",\n    \"function\": \"quote_fee\",\n    \"param\": \"amount\",\n    \"file\": \"src/lib.rs\",\n    \"line\": 112,\n    \"why\": \"If the arithmetic wraps around, a huge input turns into a small or negative result.\",\n    \"fix\": \"Use `checked_mul`, `checked_add` and `checked_sub` and return an error on `None`, and keep `overflow-checks = true` in the release profile.\",\n    \"verdict\": \"not reproduced\",\n    \"note\": \"\"\n  },\n  {\n    \"id\": \"AD-05\",\n    \"rule\": \"expiring-state\",\n    \"severity\": \"medium\",\n    \"title\": \"`lock` keeps `LockedUntil` in storage that expires\",\n    \"contract\": \"Vault\",\n    \"function\": \"lock\",\n    \"param\": null,\n    \"file\": \"src/lib.rs\",\n    \"line\": 104,\n    \"why\": \"Temporary entries are deleted for good when their time to live runs out, so this record silently disappears and the contract behaves as if it never existed.\",\n    \"fix\": \"Keep the record in persistent storage and extend its time to live whenever it is used.\",\n    \"verdict\": \"reproduced\",\n    \"note\": \"\"\n  }\n]\n", "/api/runs/8/pack/findings.md": "# Findings\n\n## Proved by a working attack\n\n### AD-01: `init` can be called again after setup\n\nCritical \u00b7 `src/lib.rs:38` \u00b7 rule `reinitialisation`\n\nWhoever calls it later replaces the settings made at launch, including the admin, and takes the contract over.\n\n### AD-02: `set_admin` changes state without asking for a signature\n\nCritical \u00b7 `src/lib.rs:44` \u00b7 rule `missing-auth`\n\nAnyone can send this call, so anyone can change the contract's stored data or move its tokens.\n\n### AD-03: `transfer_shares` accepts a negative `amount`\n\nHigh \u00b7 `src/lib.rs:87` \u00b7 rule `unchecked-sign`\n\nSigned amounts can be negative. A negative transfer or withdrawal runs the arithmetic backwards and takes value from the other side.\n\n### AD-05: `lock` keeps `LockedUntil` in storage that expires\n\nMedium \u00b7 `src/lib.rs:104` \u00b7 rule `expiring-state`\n\nTemporary entries are deleted for good when their time to live runs out, so this record silently disappears and the contract behaves as if it never existed.\n\n## Raised and dismissed: the attack failed\n\n### AD-04: `quote_fee` may overflow on a large `amount`\n\nHigh \u00b7 `src/lib.rs:112` \u00b7 rule `overflow`\n", "/api/runs/8/pack/receipts.json": "[\n  {\n    \"job_id\": 12,\n    \"worker\": \"scanner\",\n    \"what\": \"tool run and rule checks\",\n    \"amount\": 50000000,\n    \"outcome\": \"paid\",\n    \"txs\": {\n      \"posted\": \"0fe447f8a304bb1bc3b6bac660f29b47b05ba7a5f33ce5c6f6342b8a943ed941\",\n      \"submitted\": \"2941e33e2f93e22a9605b37fe1ebbb6dc7d4046e8bf6c4b1d2b536ad7b06ca7d\",\n      \"passed\": \"03604dd05a86d3674a953269021e3478439439d3cf4e9c1f5f87e58192021f43\",\n      \"paid\": \"bb1671c7460b6cf542bfdec8968f17c829accb448b3eb574f9c87a571871bfaf\"\n    }\n  },\n  {\n    \"job_id\": 13,\n    \"worker\": \"modeler\",\n    \"what\": \"STRIDE threat model\",\n    \"amount\": 60000000,\n    \"outcome\": \"paid\",\n    \"txs\": {\n      \"posted\": \"6bebceb521505fe3e2d2371d599b7f44d4b50dba3d76c9ba1082e35cbf75167e\",\n      \"submitted\": \"b5c412b0438f5640931ffb117e2e1167aeb565cc2a1d2ffb92dba0d9d0b1feb8\",\n      \"passed\": \"8390cfbabe72d94216d565b67f0700ae4483cc6c175cfb932685950e5add9ef8\",\n      \"paid\": \"0aad6e230ce2f21d6b2029a0a08f8367010b9f76f43ccfbe4dfd6f9dc8313516\"\n    }\n  },\n  {\n    \"job_id\": 14,\n    \"worker\": \"scanner\",\n    \"what\": \"AD-01 `init` can be called again after setup\",\n    \"amount\": 50000000,\n    \"outcome\": \"paid\",\n    \"txs\": {\n      \"posted\": \"e2765c29da90d191c4b06f278b30308f6527fb5783370c6b175925db3348ff00\",\n      \"submitted\": \"8a1bf0e1d0950f668729efc03351eaf0f8f2170ae1ecbac6d6d838292c141f86\",\n      \"passed\": \"cd8ccbac6c9c5421a481f3ba1606921d6ea8fd11ad3b6cda01436812b3eeede0\",\n      \"paid\": \"d4408ea5825d569727168cdbb6a7cd8fce6fe583b69f46fbb69f7049883a54d7\"\n    }\n  },\n  {\n    \"job_id\": 15,\n    \"worker\": \"scanner\",\n    \"what\": \"AD-02 `set_admin` changes state without asking for a signature\",\n    \"amount\": 50000000,\n    \"outcome\": \"paid\",\n    \"txs\": {\n      \"posted\": \"d3b7234c89ec4da63abdacb2a551d6f46e035223906be07a727ec745da8966d2\",\n      \"submitted\": \"7a5507e9442c0a3eb0a048351176ba9508529a0d3f870d5b7217f062a487527e\",\n      \"passed\": \"e0bfb89ea008918fa6201c0d5bd4f4b98bda0c4fee239db723728c0da23d6f15\",\n      \"paid\": \"afa235e8a94ab09a2935606704161609c104ed04fe7ad6cbe8c2c2c3e94273f8\"\n    }\n  },\n  {\n    \"job_id\": 16,\n    \"worker\": \"scanner\",\n    \"what\": \"AD-03 `transfer_shares` accepts a negative `amount`\",\n    \"amount\": 40000000,\n    \"outcome\": \"paid\",\n    \"txs\": {\n      \"posted\": \"775697a3b62bfebe5d534bde9ac9a8d2364e4fb03324e7ccd60d04c684d54509\",\n      \"submitted\": \"fadba7685e897ccb0fab40441401606974aeba17505092a9cee5ad9677dcce71\",\n      \"passed\": \"0a8a982e8f18263428c238394190691b84b7c14fd0b9cd869edf93e0f5a6d2cc\",\n      \"paid\": \"fbf332488d73402cc18f723dca45bd8b59b7b5e73d735d1009b0c56c31e70e52\"\n    }\n  },\n  {\n    \"job_id\": 17,\n    \"worker\": \"scanner\",\n    \"what\": \"AD-04 `quote_fee` may overflow on a large `amount`\",\n    \"amount\": 40000000,\n    \"outcome\": \"rejected\",\n    \"txs\": {\n      \"posted\": \"c5e177a6e0e66f0dfc62877afafb93f309055d9f46492e54cbbda482156551cd\",\n      \"submitted\": \"afe39615196d24793e814ef80783c8ad47b69e4d357e3df294c9b90000a968a7\",\n      \"failed\": \"5fd56b7790f603cca6a541be28c9f8566d3da0eb29d000f4ca3453764a792cb1\",\n      \"rejected\": \"fc19a913614fe468a7957a4f724a458d347a47bed210d9af55e39268d1ab3c87\"\n    }\n  },\n  {\n    \"job_id\": 18,\n    \"worker\": \"scanner\",\n    \"what\": \"AD-05 `lock` keeps `LockedUntil` in storage that expires\",\n    \"amount\": 30000000,\n    \"outcome\": \"paid\",\n    \"txs\": {\n      \"posted\": \"1c0bf080adfa848515769eb1eb1bf8ecbb5ef0931f7b40b9b0e68e37f6105f99\",\n      \"submitted\": \"0fb08727374275c44011a2bd3abb0fdb36b13ff381179cf7d59c577b39578455\",\n      \"passed\": \"2038d58d5ac0f2c2b89804470495278a175377f155d222f98c68f390eaaa8673\",\n      \"paid\": \"b1d606a5ef62c7a81b9b16c92191ade6743c5f1a8ec84ce594878f0f256ffbc1\"\n    }\n  },\n  {\n    \"job_id\": 19,\n    \"worker\": \"tester\",\n    \"what\": \"proof-of-concept tests\",\n    \"amount\": 80000000,\n    \"outcome\": \"paid\",\n    \"txs\": {\n      \"posted\": \"158486a5e8eed116ffb82d10a42a5d53651541e7e9d40d97760e8b8b74031233\",\n      \"submitted\": \"ce2535e8799728604cc9bc15c8f137bb368230552933a090fb8709c98b835466\",\n      \"passed\": \"1448893fabb1b557c19944b520f17df5b93714de1c268c44cbb044a392d3b5c8\",\n      \"paid\": \"6fff8fae3c9a3fcc6370caaa4bab29a921a0fc61d224a73d72a92aaa46d08396\"\n    }\n  },\n  {\n    \"job_id\": 20,\n    \"worker\": \"reviewer\",\n    \"what\": \"independent review\",\n    \"amount\": 60000000,\n    \"outcome\": \"paid\",\n    \"txs\": {\n      \"posted\": \"3fa94069c1279029ad268a5607311c4a83fae01e852bba59fa7ea5f53961b9e5\",\n      \"submitted\": \"214eae25d090a8ff18897e780beda6576a692944ae200fe506917c7094e0e020\",\n      \"paid\": \"7862b18f7e977f120d3404be4b3a95cf92ed38fda8dea46b5975462d1e1c4686\"\n    }\n  }\n]\n", "/api/runs/8/pack/receipts.md": "# Receipts\n\n- Treasury: [CDNVFSXFTESV2MRHO7TITBJNXKX25BMFR4SL4LLEL3TUL7TPLYNQKFQA](https://stellar.expert/explorer/testnet/contract/CDNVFSXFTESV2MRHO7TITBJNXKX25BMFR4SL4LLEL3TUL7TPLYNQKFQA)\n- Engagement: 3\n- Deposit: 100 ([transaction](https://stellar.expert/explorer/testnet/tx/c1bcbcc35a6060a17eea181351f435dcee874e0aed7d1fc1457166ddb0b8fd19))\n- Refund: 58 ([transaction](https://stellar.expert/explorer/testnet/tx/d7641fab4b87f193cfc6bfab75f5dcdf0dbd042a092dd3bd6d07ab9d6e32bce2))\n\n| Job | Agent | Work | Amount | Outcome | Transactions |\n| --- | --- | --- | --- | --- | --- |\n| 12 | scanner | tool run and rule checks | 5 | paid | [posted](https://stellar.expert/explorer/testnet/tx/0fe447f8a304bb1bc3b6bac660f29b47b05ba7a5f33ce5c6f6342b8a943ed941) [submitted](https://stellar.expert/explorer/testnet/tx/2941e33e2f93e22a9605b37fe1ebbb6dc7d4046e8bf6c4b1d2b536ad7b06ca7d) [passed](https://stellar.expert/explorer/testnet/tx/03604dd05a86d3674a953269021e3478439439d3cf4e9c1f5f87e58192021f43) [paid](https://stellar.expert/explorer/testnet/tx/bb1671c7460b6cf542bfdec8968f17c829accb448b3eb574f9c87a571871bfaf) |\n| 13 | modeler | STRIDE threat model | 6 | paid | [posted](https://stellar.expert/explorer/testnet/tx/6bebceb521505fe3e2d2371d599b7f44d4b50dba3d76c9ba1082e35cbf75167e) [submitted](https://stellar.expert/explorer/testnet/tx/b5c412b0438f5640931ffb117e2e1167aeb565cc2a1d2ffb92dba0d9d0b1feb8) [passed](https://stellar.expert/explorer/testnet/tx/8390cfbabe72d94216d565b67f0700ae4483cc6c175cfb932685950e5add9ef8) [paid](https://stellar.expert/explorer/testnet/tx/0aad6e230ce2f21d6b2029a0a08f8367010b9f76f43ccfbe4dfd6f9dc8313516) |\n| 14 | scanner | AD-01 `init` can be called again after setup | 5 | paid | [posted](https://stellar.expert/explorer/testnet/tx/e2765c29da90d191c4b06f278b30308f6527fb5783370c6b175925db3348ff00) [submitted](https://stellar.expert/explorer/testnet/tx/8a1bf0e1d0950f668729efc03351eaf0f8f2170ae1ecbac6d6d838292c141f86) [passed](https://stellar.expert/explorer/testnet/tx/cd8ccbac6c9c5421a481f3ba1606921d6ea8fd11ad3b6cda01436812b3eeede0) [paid](https://stellar.expert/explorer/testnet/tx/d4408ea5825d569727168cdbb6a7cd8fce6fe583b69f46fbb69f7049883a54d7) |\n| 15 | scanner | AD-02 `set_admin` changes state without asking for a signature | 5 | paid | [posted](https://stellar.expert/explorer/testnet/tx/d3b7234c89ec4da63abdacb2a551d6f46e035223906be07a727ec745da8966d2) [submitted](https://stellar.expert/explorer/testnet/tx/7a5507e9442c0a3eb0a048351176ba9508529a0d3f870d5b7217f062a487527e) [passed](https://stellar.expert/explorer/testnet/tx/e0bfb89ea008918fa6201c0d5bd4f4b98bda0c4fee239db723728c0da23d6f15) [paid](https://stellar.expert/explorer/testnet/tx/afa235e8a94ab09a2935606704161609c104ed04fe7ad6cbe8c2c2c3e94273f8) |\n| 16 | scanner | AD-03 `transfer_shares` accepts a negative `amount` | 4 | paid | [posted](https://stellar.expert/explorer/testnet/tx/775697a3b62bfebe5d534bde9ac9a8d2364e4fb03324e7ccd60d04c684d54509) [submitted](https://stellar.expert/explorer/testnet/tx/fadba7685e897ccb0fab40441401606974aeba17505092a9cee5ad9677dcce71) [passed](https://stellar.expert/explorer/testnet/tx/0a8a982e8f18263428c238394190691b84b7c14fd0b9cd869edf93e0f5a6d2cc) [paid](https://stellar.expert/explorer/testnet/tx/fbf332488d73402cc18f723dca45bd8b59b7b5e73d735d1009b0c56c31e70e52) |\n| 17 | scanner | AD-04 `quote_fee` may overflow on a large `amount` | 4 | rejected | [posted](https://stellar.expert/explorer/testnet/tx/c5e177a6e0e66f0dfc62877afafb93f309055d9f46492e54cbbda482156551cd) [submitted](https://stellar.expert/explorer/testnet/tx/afe39615196d24793e814ef80783c8ad47b69e4d357e3df294c9b90000a968a7) [failed](https://stellar.expert/explorer/testnet/tx/5fd56b7790f603cca6a541be28c9f8566d3da0eb29d000f4ca3453764a792cb1) [rejected](https://stellar.expert/explorer/testnet/tx/fc19a913614fe468a7957a4f724a458d347a47bed210d9af55e39268d1ab3c87) |\n| 18 | scanner | AD-05 `lock` keeps `LockedUntil` in storage that expires | 3 | paid | [posted](https://stellar.expert/explorer/testnet/tx/1c0bf080adfa848515769eb1eb1bf8ecbb5ef0931f7b40b9b0e68e37f6105f99) [submitted](https://stellar.expert/explorer/testnet/tx/0fb08727374275c44011a2bd3abb0fdb36b13ff381179cf7d59c577b39578455) [passed](https://stellar.expert/explorer/testnet/tx/2038d58d5ac0f2c2b89804470495278a175377f155d222f98c68f390eaaa8673) [paid](https://stellar.expert/explorer/testnet/tx/b1d606a5ef62c7a81b9b16c92191ade6743c5f1a8ec84ce594878f0f256ffbc1) |\n| 19 | tester | proof-of-concept tests | 8 | paid | [posted](https://stellar.expert/explorer/testnet/tx/158486a5e8eed116ffb82d10a42a5d53651541e7e9d40d97760e8b8b74031233) [submitted](https://stellar.expert/explorer/testnet/tx/ce2535e8799728604cc9bc15c8f137bb368230552933a090fb8709c98b835466) [passed](https://stellar.expert/explorer/testnet/tx/1448893fabb1b557c19944b520f17df5b93714de1c268c44cbb044a392d3b5c8) [paid](https://stellar.expert/explorer/testnet/tx/6fff8fae3c9a3fcc6370caaa4bab29a921a0fc61d224a73d72a92aaa46d08396) |\n| 20 | reviewer | independent review | 6 | paid | [posted](https://stellar.expert/explorer/testnet/tx/3fa94069c1279029ad268a5607311c4a83fae01e852bba59fa7ea5f53961b9e5) [submitted](https://stellar.expert/explorer/testnet/tx/214eae25d090a8ff18897e780beda6576a692944ae200fe506917c7094e0e020) [paid](https://stellar.expert/explorer/testnet/tx/7862b18f7e977f120d3404be4b3a95cf92ed38fda8dea46b5975462d1e1c4686) |\n", "/api/runs/8/pack/remediation-plan.md": "# Remediation plan\n\n## 1. `init` can be called again after setup\n\nAD-01 \u00b7 critical \u00b7 confirmed \u00b7 `src/lib.rs:38`\n\nUnverified note from the language model: An attacker can call `init` again after the initial setup, replacing the admin and token settings with their own, thus taking control of the contract.\n\nMove the setup into `__constructor`, which runs once at deployment, or return an error when the admin key already exists.\n\n```rust\nif env.storage().instance().has(&DataKey::Admin) {\n    panic!(\"already set up\");\n}\n```\n\nDone when: `AD-01`'s test in `auditdesk_poc.rs` fails, because the attack no longer works.\n\n## 2. `set_admin` changes state without asking for a signature\n\nAD-02 \u00b7 critical \u00b7 confirmed \u00b7 `src/lib.rs:44`\n\nUnverified note from the language model: An attacker can call `set_admin` without a signature, allowing them to change the contract's admin address.\n\nLoad the account that is allowed to do this from storage and call `require_auth()` on it before the first write.\n\n```rust\nlet admin: Address = env.storage().instance().get(&DataKey::Admin).unwrap();\nadmin.require_auth();\n```\n\nDone when: `AD-02`'s test in `auditdesk_poc.rs` fails, because the attack no longer works.\n\n## 3. `transfer_shares` accepts a negative `amount`\n\nAD-03 \u00b7 high \u00b7 confirmed \u00b7 `src/lib.rs:87`\n\nUnverified note from the language model: An attacker can provide a negative `amount` to `transfer_shares`, causing the function to subtract from the attacker's balance instead of theirs, effectively stealing shares.\n\nReturn an error when the amount is zero or less, before any storage is read or written.\n\n```rust\nif amount \u003c= 0 {\n    return Err(Error::BadAmount);\n}\n```\n\nDone when: `AD-03`'s test in `auditdesk_poc.rs` fails, because the attack no longer works.\n\n## 4. `lock` keeps `LockedUntil` in storage that expires\n\nAD-05 \u00b7 medium \u00b7 confirmed \u00b7 `src/lib.rs:104`\n\nUnverified note from the language model: An attacker can call the `lock` function multiple times with different expiration times, and once the original `LockedUntil` entry expires, the new entry will overwrite it, making the original lock permanently disappear.\n\nKeep the record in persistent storage and extend its time to live whenever it is used.\n\n```rust\nlet store = env.storage().persistent();\nstore.set(&key, &value);\nstore.extend_ttl(&key, threshold, extend_to);\n```\n\nDone when: `AD-05`'s test in `auditdesk_poc.rs` fails, because the attack no longer works.\n", "/api/runs/8/pack/threat-model.md": "# STRIDE threat model\n\nEvery public function of `vulnerable-vault`.\n\n## `init(admin: Address, token: Address)`\n\n`src/lib.rs:38` \u00b7 asks for no signature, writes storage, moves no tokens \u00b7 findings: AD-01\n\n| Threat | Assessment |\n| --- | --- |\n| Spoofing | Any account can make this call, and it changes state. |\n| Tampering | Anyone can change stored data. |\n| Repudiation | The transaction is public, but the contract publishes no event of its own here, so off-chain monitoring can miss it. |\n| Information disclosure | All arguments and stored values are public on the ledger. Never pass secrets. |\n| Denial of service | It fails if an entry it reads was archived; keep the time to live extended. |\n| Elevation of privilege | A caller can gain rights they should not have (AD-01). |\n\nUnverified note from the language model: What happens if the `init` function is called multiple times with different `admin` or `token` addresses?\n\n## `set_admin(new_admin: Address)`\n\n`src/lib.rs:44` \u00b7 asks for no signature, writes storage, moves no tokens \u00b7 findings: AD-02\n\n| Threat | Assessment |\n| --- | --- |\n| Spoofing | Any account can make this call, and it changes state. |\n| Tampering | Anyone can change stored data. |\n| Repudiation | The transaction is public, but the contract publishes no event of its own here, so off-chain monitoring can miss it. |\n| Information disclosure | All arguments and stored values are public on the ledger. Never pass secrets. |\n| Denial of service | It fails if an entry it reads was archived; keep the time to live extended. |\n| Elevation of privilege | A caller can gain rights they should not have (AD-02). |\n\nUnverified note from the language model: What happens if the `new_admin` address is controlled by an attacker? How could this be exploited?\n\n## `deposit(from: Address, amount: i128) -> Result\u003c(), VaultError>`\n\n`src/lib.rs:49` \u00b7 asks for a signature, writes storage, moves tokens\n\n| Threat | Assessment |\n| --- | --- |\n| Spoofing | The host verifies the signature this function asks for; check it is asked of the right account. |\n| Tampering | The accounts that must sign can change stored data and token balances using caller-chosen `amount`. |\n| Repudiation | The transaction is public, but the contract publishes no event of its own here, so off-chain monitoring can miss it. |\n| Information disclosure | All arguments and stored values are public on the ledger. Never pass secrets. |\n| Denial of service | It fails if an entry it reads was archived; keep the time to live extended. |\n| Elevation of privilege | No path to extra rights was found by the rule checks. |\n\nUnverified note from the language model: How is the `amount` parameter validated to prevent overflow when adding to the current shares?\n\n## `withdraw(owner: Address, amount: i128) -> Result\u003c(), VaultError>`\n\n`src/lib.rs:64` \u00b7 asks for a signature, writes storage, moves tokens\n\n| Threat | Assessment |\n| --- | --- |\n| Spoofing | The host verifies the signature this function asks for; check it is asked of the right account. |\n| Tampering | The accounts that must sign can change stored data and token balances using caller-chosen `amount`. |\n| Repudiation | The transaction is public, but the contract publishes no event of its own here, so off-chain monitoring can miss it. |\n| Information disclosure | All arguments and stored values are public on the ledger. Never pass secrets. |\n| Denial of service | It fails if an entry it reads was archived; keep the time to live extended. |\n| Elevation of privilege | No path to extra rights was found by the rule checks. |\n\nUnverified note from the language model: How is the `shares` function implemented, and could it be possible for an attacker to manipulate the `held` variable before it is used in the `if held \u003c amount` check?\n\n## `transfer_shares(from: Address, to: Address, amount: i128) -> Result\u003c(), VaultError>`\n\n`src/lib.rs:87` \u00b7 asks for a signature, writes storage, moves no tokens \u00b7 findings: AD-03\n\n| Threat | Assessment |\n| --- | --- |\n| Spoofing | The host verifies the signature this function asks for; check it is asked of the right account. |\n| Tampering | The accounts that must sign can change stored data using caller-chosen `amount`. A known weakness applies (AD-03). |\n| Repudiation | The transaction is public, but the contract publishes no event of its own here, so off-chain monitoring can miss it. |\n| Information disclosure | All arguments and stored values are public on the ledger. Never pass secrets. |\n| Denial of service | It fails if an entry it reads was archived; keep the time to live extended. |\n| Elevation of privilege | No path to extra rights was found by the rule checks. |\n\nUnverified note from the language model: How does the function handle the case where `amount` is negative? Could this lead to unintended behavior?\n\n## `lock(owner: Address, until: u64)`\n\n`src/lib.rs:104` \u00b7 asks for a signature, writes storage, moves no tokens \u00b7 findings: AD-05\n\n| Threat | Assessment |\n| --- | --- |\n| Spoofing | The host verifies the signature this function asks for; check it is asked of the right account. |\n| Tampering | The accounts that must sign can change stored data using caller-chosen `until`. |\n| Repudiation | The transaction is public, but the contract publishes no event of its own here, so off-chain monitoring can miss it. |\n| Information disclosure | All arguments and stored values are public on the ledger. Never pass secrets. |\n| Denial of service | A record it depends on can expire (AD-05). |\n| Elevation of privilege | No path to extra rights was found by the rule checks. |\n\nUnverified note from the language model: How does the contract ensure that the `until` value provided by the user is valid and cannot be set to an extremely large value that could potentially cause issues with storage or gas usage?\n\n## `quote_fee(amount: i128) -> i128`\n\n`src/lib.rs:112` \u00b7 asks for no signature, does not write storage, moves no tokens \u00b7 findings: AD-04\n\n| Threat | Assessment |\n| --- | --- |\n| Spoofing | Any account can make this call, but it only reads. |\n| Tampering | Read-only: it cannot change what the contract stores. A known weakness applies (AD-04). |\n| Repudiation | The ledger records every call with its signer. |\n| Information disclosure | All arguments and stored values are public on the ledger. Never pass secrets. |\n| Denial of service | No stored state depends on it. |\n| Elevation of privilege | No path to extra rights was found by the rule checks. |\n\nUnverified note from the language model: How is the `FEE_BPS` constant defined? Could it be a large number that, when combined with a large `amount`, could still cause an overflow?\n\n## `shares_of(owner: Address) -> i128`\n\n`src/lib.rs:116` \u00b7 asks for no signature, does not write storage, moves no tokens\n\n| Threat | Assessment |\n| --- | --- |\n| Spoofing | Any account can make this call, but it only reads. |\n| Tampering | Read-only: it cannot change what the contract stores. |\n| Repudiation | The ledger records every call with its signer. |\n| Information disclosure | All arguments and stored values are public on the ledger. Never pass secrets. |\n| Denial of service | No stored state depends on it. |\n| Elevation of privilege | No path to extra rights was found by the rule checks. |\n\nUnverified note from the language model: Does the `shares` function it calls potentially expose any vulnerabilities, such as integer overflow or underflow, that could be exploited?\n\n## `admin() -> Option\u003cAddress>`\n\n`src/lib.rs:120` \u00b7 asks for no signature, does not write storage, moves no tokens\n\n| Threat | Assessment |\n| --- | --- |\n| Spoofing | Any account can make this call, but it only reads. |\n| Tampering | Read-only: it cannot change what the contract stores. |\n| Repudiation | The ledger records every call with its signer. |\n| Information disclosure | All arguments and stored values are public on the ledger. Never pass secrets. |\n| Denial of service | No stored state depends on it. |\n| Elevation of privilege | No path to extra rights was found by the rule checks. |\n\nUnverified note from the language model: Since this function does not require any signature and simply returns the admin address, how could an attacker misuse this information?\n", "/api/runs/8/pack/tool-results.md": "# Tool results\n\n- Build: passes\n- Your tests: 1 passed, 0 failed\n- Clippy: no warnings\n\n\n```text\nrunning 1 test\ntest test::deposit_then_withdraw ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s\n```\n"};
+window.fetch = async url => {
+  const body = RECORDED[decodeURIComponent(url)];
+  return new Response(body ?? "", {status: body === undefined ? 404 : 200});
+};
+window.EventSource = class {
+  constructor(url) {
+    setTimeout(() => {
+      for (const entry of RECORDED[url].entries) this.onmessage({data: JSON.stringify(entry)});
+      this.end({data: JSON.stringify(RECORDED[url].run)});
+    });
+  }
+  addEventListener(name, callback) { this.end = callback; }
+  close() {}
+};
+</script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>AuditDesk</h1>
+    <p id="where">Connecting to Stellar testnet</p>
+    <select id="runs" aria-label="Choose a check to look at" hidden></select>
+  </header>
+  <p id="recorded">This is a recording of a real check on Stellar testnet,
+finished on 2026-12-19. Every transaction link opens the public ledger. To check your own contract,
+<a href="https://github.com/kushagram-pro/auditdesk#run-it">run AuditDesk on your computer</a>.</p>
+
+
+  <form id="order">
+    <input type="text" id="target" aria-label="Contract to check" autocomplete="off" spellcheck="false"
+           placeholder="Folder or GitHub link of a Soroban contract. Leave empty for the sample vault">
+    <button class="main" id="go">Check contract</button>
+    <div class="options">
+      <label><input type="checkbox" id="rogue" checked> Let the rogue agent try to steal</label>
+      <label><input type="checkbox" id="offline"> Offline, no payments</label>
+    </div>
+  </form>
+  <p class="empty">A check compiles and runs the contract's code on this computer. Only check code you trust.</p>
+  <div id="notice" role="status" hidden></div>
+
+  <div class="pot">
+    <div class="pot-title">
+      <strong id="headline">No check yet</strong>
+      <div class="key">
+        <span style="--c:var(--held)">Reserved</span>
+        <span style="--c:var(--paid)">Paid</span>
+        <span style="--c:var(--back)">Returned to the pot</span>
+      </div>
+    </div>
+    <div id="bar"><span id="rest">The client's deposit appears here</span></div>
+  </div>
+
+  <div class="columns">
+    <div>
+      <section>
+        <h2>Jobs</h2>
+        <table id="jobs" hidden>
+          <thead><tr><th>Work</th><th>Agent</th><th class="number">XLM</th><th>Result</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="empty" id="nojobs">Each piece of work the Lead hires for is listed here with its transactions.</p>
+      </section>
+      <section id="pack" hidden>
+        <h2>Readiness pack</h2>
+        <div id="files"></div>
+        <pre id="file" tabindex="0"></pre>
+      </section>
+      <section>
+        <h2>What happened</h2>
+        <ul id="log"></ul>
+      </section>
+    </div>
+    <aside>
+      <section>
+        <h2>Agents</h2>
+        <div id="agents"><p class="empty">Budgets load from the treasury contract.</p></div>
+      </section>
+      <section id="refused" hidden>
+        <h2>Refused by the treasury</h2>
+        <ul id="refusals"></ul>
+      </section>
+      <section id="ledger" hidden>
+        <h2>On the ledger</h2>
+        <p class="empty" id="proof"></p>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const XLM = 1e7;
+const money = n => (n / XLM).toLocaleString("en", {maximumFractionDigits: 7});
+let explorer = "", shown = null, source = null, deposit = 0, jobs = new Map(), wasBusy = false, pinned = false;
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+// Names like `set_admin` arrive in backticks. Built from text nodes, never from HTML.
+function rich(text) {
+  return text.split("`").map((part, i) => i % 2 ? el("code", {}, part) : part);
+}
+function txLink(label, hash) {
+  return el("a", {href: `${explorer}/tx/${hash}`, target: "_blank", rel: "noopener"}, label);
+}
+async function post(url, body) {
+  const reply = await fetch(url, {
+    method: "POST", headers: {"X-AuditDesk": "1", "Content-Type": "application/json"},
+    body: JSON.stringify(body || {}),
+  });
+  if (!reply.ok) throw new Error((await reply.json()).detail || "That did not work.");
+  return reply.json();
+}
+function notice(text, calm) {
+  $("notice").hidden = !text;
+  $("notice").textContent = text;
+  $("notice").className = calm ? "calm" : "";
+}
+
+const LABELS = {posted: "Hired", submitted: "Delivered", passed: "Passed review", failed: "Failed review", paid: "Paid", rejected: "Returned"};
+
+function light(id, on) {
+  document.querySelectorAll(`[data-job="${id}"]`).forEach(n => n.classList.toggle("lit", on));
+}
+function draw() {
+  const list = [...jobs.values()];
+  const open = list.reduce((sum, j) => sum + (["paid", "rejected"].includes(j.outcome) ? 0 : j.amount), 0);
+  const paid = list.reduce((sum, j) => sum + (j.outcome === "paid" ? j.amount : 0), 0);
+  $("bar").replaceChildren(...list.map(j => {
+    const state = j.outcome === "paid" ? "paid" : j.outcome === "rejected" ? "back" : "held";
+    const slice = el("button", {
+      type: "button", className: state, title: `${j.what.replaceAll("`", "")}: ${money(j.amount)} XLM, ${LABELS[j.outcome]}`,
+      onclick: () => document.querySelector(`tr[data-job="${j.id}"]`).scrollIntoView({block: "center"}),
+    }, money(j.amount));
+    slice.style.width = `${100 * j.amount / deposit}%`;
+    slice.dataset.job = j.id;
+    slice.onmouseenter = slice.onfocus = () => light(j.id, true);
+    slice.onmouseleave = slice.onblur = () => light(j.id, false);
+    return slice;
+  }), $("rest"));
+  if (deposit) {
+    $("rest").textContent = `${money(deposit - open - paid)} XLM left in the pot`;
+  }
+  $("jobs").hidden = !list.length;
+  $("nojobs").hidden = !!list.length;
+  $("jobs").tBodies[0].replaceChildren(...list.map(j => {
+    const links = el("span", {className: "links"});
+    for (const [step, hash] of Object.entries(j.txs)) links.append(txLink(LABELS[step], hash));
+    const row = el("tr", {},
+      el("td", {}, ...rich(j.what), links), el("td", {}, j.worker),
+      el("td", {className: "number"}, money(j.amount)),
+      el("td", {className: `outcome ${j.outcome}`}, LABELS[j.outcome]));
+    row.dataset.job = j.id;
+    row.onmouseenter = () => light(j.id, true);
+    row.onmouseleave = () => light(j.id, false);
+    return row;
+  }));
+}
+
+function take(entry) {
+  const d = entry.data;
+  if (entry.kind === "opened") { deposit = d.amount; $("headline").textContent = `${money(d.amount)} XLM in escrow`; }
+  if (d.job_id) {
+    const job = jobs.get(d.job_id) || {id: d.job_id, what: d.what, worker: d.worker, amount: d.amount, txs: {}};
+    job.outcome = entry.kind;
+    if (entry.tx) job.txs[entry.kind] = entry.tx;
+    jobs.set(d.job_id, job);
+    jobs = new Map([...jobs].sort((a, b) => a[0] - b[0]));
+  }
+  if (entry.kind === "refused") {
+    $("refused").hidden = false;
+    $("refusals").append(el("li", {}, `The rogue ${entry.text.split(":")[0]}. `, el("b", {}, d.error), " ", txLink("Failed transaction", entry.tx)));
+  }
+  if (entry.kind === "closed") $("headline").textContent = `${money(d.amount)} XLM returned to the client`;
+  const text = el("span", {}, ...rich(entry.text));
+  if (entry.tx) text.append(" ", txLink("View", entry.tx));
+  const log = $("log"), atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  log.append(el("li", {}, el("span", {className: "who"}, entry.agent), text));
+  if (atEnd) log.scrollTop = log.scrollHeight;
+}
+
+function show(run) {
+  if (source) source.close();
+  shown = run.id; deposit = 0; jobs = new Map();
+  $("log").replaceChildren(); $("refusals").replaceChildren();
+  $("refused").hidden = $("pack").hidden = $("ledger").hidden = true;
+  $("headline").textContent = "Reading the contract";
+  $("rest").textContent = "";
+  draw();
+  source = new EventSource(`/api/runs/${run.id}/log`);
+  let waiting = false;
+  source.onmessage = e => {
+    take(JSON.parse(e.data));
+    if (!waiting) { waiting = true; requestAnimationFrame(() => { waiting = false; draw(); }); }
+  };
+  source.addEventListener("end", e => {
+    source.close(); draw();
+    const done = JSON.parse(e.data);
+    if (done.status === "interrupted") $("headline").textContent = "This check was interrupted";
+    if (done.status === "failed" && !deposit) $("headline").textContent = "This check did not start";
+    if (done.pack) openPack(run.id);
+    if (done.treasury !== "offline") verify(run.id);
+  });
+}
+
+async function openPack(id) {
+  const names = await (await fetch(`/api/runs/${id}/pack`)).json();
+  if (id !== shown) return;
+  $("pack").hidden = false;
+  const open = async (name, button) => {
+    $("file").textContent = await (await fetch(`/api/runs/${id}/pack/${encodeURIComponent(name)}`)).text();
+    $("file").scrollTop = 0;
+    document.querySelectorAll("#files button").forEach(b => b.setAttribute("aria-pressed", b === button));
+  };
+  const order = ["README.md", "findings.md", "remediation-plan.md", "threat-model.md", "auditdesk_poc.rs", "tool-results.md", "receipts.md"];
+  const buttons = order.filter(n => names.includes(n)).map(name => {
+    const b = el("button", {type: "button"}, name);
+    b.onclick = () => open(name, b);
+    return b;
+  });
+  $("files").replaceChildren(...buttons, el("a", {href: `/api/runs/${id}/pack.zip`, style: "padding:5px 8px"}, "Download all"));
+  open("README.md", buttons[0]);
+}
+
+async function verify(id) {
+  const reply = await fetch(`/api/runs/${id}/chain`);
+  if (!reply.ok || id !== shown) return;
+  const events = await reply.json();
+  if (!events.length) return;
+  const count = name => events.filter(e => e.name === name).length;
+  $("ledger").hidden = false;
+  $("proof").replaceChildren(
+    `The contract itself published ${events.length} events for this check: ${count("job_posted")} jobs posted, ` +
+    `${count("job_paid")} paid, ${count("job_rejected")} returned. `, txLink("See the last one", events.at(-1).tx));
+}
+
+async function refresh() {
+  let state;
+  try { state = await (await fetch("/api/state")).json(); }
+  catch { notice("The dashboard server has stopped. Start it again with: auditdesk serve"); return; }
+  explorer = state.explorer;
+  $("go").disabled = state.busy;
+  $("go").textContent = state.busy ? "Checking" : "Check contract";
+  notice(state.notice, state.busy);
+  if (state.treasury) {
+    $("where").replaceChildren("Paid from ", el("a", {href: `${explorer}/contract/${state.treasury}`, target: "_blank", rel: "noopener"},
+      `treasury ${state.treasury.slice(0, 5)}…${state.treasury.slice(-5)}`), " on Stellar testnet");
+  } else $("where").textContent = "No treasury yet. The first check sets one up on Stellar testnet";
+  if (state.agents.length) $("agents").replaceChildren(...state.agents.map(a => {
+    const box = el("div", {className: `agent${a.frozen ? " frozen" : ""}`});
+    const toggle = el("button", {type: "button"}, a.frozen ? "Unfreeze" : "Freeze");
+    toggle.setAttribute("aria-label", `${toggle.textContent} ${a.name}`);
+    toggle.onclick = async () => {
+      toggle.disabled = true;
+      toggle.textContent = a.frozen ? "Unfreezing" : "Freezing";
+      try { await post(`/api/agents/${a.name}/${a.frozen ? "unfreeze" : "freeze"}`); await refresh(); }
+      catch (error) { notice(error.message); toggle.disabled = false; }
+    };
+    const link = el("a", {href: `${explorer}/account/${a.address}`, target: "_blank", rel: "noopener"}, a.name);
+    const budget = a.cap ? `${money(a.cap - a.spent)} of ${money(a.cap)} XLM left today` : "Cannot hire anyone";
+    box.append(el("span", {}, el("b", {}, link), a.frozen ? " is frozen" : ""), toggle,
+      el("small", {}, `${budget}${a.jobs_done ? `. Paid for ${a.jobs_done} job${a.jobs_done === 1 ? "" : "s"}` : ""}`));
+    return box;
+  }));
+  $("runs").hidden = !state.runs.length;
+  $("runs").replaceChildren(...state.runs.map(r => el("option", {value: r.id, selected: r.id === shown},
+    `${r.id}: ${r.target.split(/[\\/]/).filter(Boolean).pop()}, ${r.status}`)));
+  const newest = state.runs[0];
+  if (newest && (shown === null || (newest.id > shown && !pinned))) show(newest);
+  wasBusy = state.busy;
+}
+
+$("runs").onchange = e => { pinned = true; show({id: Number(e.target.value)}); };
+$("order").onsubmit = async e => {
+  e.preventDefault();
+  pinned = false;
+  $("go").disabled = true;
+  try {
+    await post("/api/runs", {target: $("target").value, offline: $("offline").checked, rogue: $("rogue").checked && !$("offline").checked});
+    await refresh();
+  } catch (error) { notice(error.message); $("go").disabled = false; }
+};
+refresh();
+(function poll() { setTimeout(async () => { if (!document.hidden) await refresh(); poll(); }, 3000); })();
+</script>
+</body>
+</html>
