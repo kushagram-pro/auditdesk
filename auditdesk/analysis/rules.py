@@ -15,6 +15,9 @@ from .source import Crate, Function
 
 SEVERITIES = ("critical", "high", "medium", "low")
 _SIGNED = {"i128", "i64", "i32"}
+_BOUND = re.compile(r"^(min|max)_|_(min|max)$")
+# Names of functions that are usually open on purpose. Any other name stays critical.
+_HARMLESS = re.compile(r"^(inc|incr|increment|bump|ping)(_count(er)?)?$")
 _LASTING = re.compile(
     r"balance|lock|share|stake|deposit|admin|owner|debt|collateral|vest|escrow|total|position",
     re.IGNORECASE,
@@ -44,12 +47,27 @@ class _Hit:
     function: Function
     title: str
     param: str | None = None
+    severity: str | None = None
+    """Replaces the rule's severity."""
+
+
+def _callable(crate: Crate) -> Iterator[Function]:
+    """Entry points anyone can call. Only the host runs `__constructor` and `__check_auth`."""
+    return (f for f in crate.entry_points if not f.name.startswith("__"))
 
 
 def _missing_auth(crate: Crate) -> Iterator[_Hit]:
-    for f in crate.entry_points:
-        if f.changes_state and not f.auth and not f.is_init and f.name != "__constructor":
-            yield _Hit(f, f"`{f.name}` changes state without asking for a signature")
+    for f in _callable(crate):
+        if not f.changes_state or f.auth or f.is_init:
+            continue
+        counter = (
+            _HARMLESS.search(f.name)
+            and not f.moves_tokens
+            and not any("Address" in p.type for p in f.params)
+        )
+        # Still reported: only a person can say whether it is meant to be open.
+        severity = "low" if counter else None
+        yield _Hit(f, f"`{f.name}` changes state without asking for a signature", None, severity)
 
 
 def _reinitialisation(crate: Crate) -> Iterator[_Hit]:
@@ -60,12 +78,45 @@ def _reinitialisation(crate: Crate) -> Iterator[_Hit]:
 
 
 def _unchecked_sign(crate: Crate) -> Iterator[_Hit]:
-    for f in crate.entry_points:
-        if not f.changes_state or f.name == "__constructor":
+    for f in _callable(crate):
+        if not f.changes_state:
             continue
         for p in f.params:
-            if p.type in _SIGNED and not _sign_is_checked(f, p.name):
+            if p.type not in _SIGNED or _is_bound(crate, f, p.name):
+                continue
+            if not _sign_is_checked(f, p.name):
                 yield _Hit(f, f"`{f.name}` accepts a negative `{p.name}`", p.name)
+
+
+def _is_bound(crate: Crate, f: Function, param: str) -> bool:
+    """Whether this is a slippage bound: named like one and only ever compared.
+
+    A negative bound gives up the caller's own protection and takes nothing from anybody.
+    """
+    return bool(_BOUND.search(param)) and _only_compared(crate, f, param, frozenset())
+
+
+def _only_compared(crate: Crate, f: Function, param: str, seen: frozenset[str]) -> bool:
+    code = re.sub(rf"\b{re.escape(param)}\s*:\s*\w+", "", f.code)
+    for use in re.finditer(rf"\b{re.escape(param)}\b", code):
+        before, after = code[: use.start()].rstrip(), code[use.end() :].lstrip()
+        if re.search(r"[^<>=-][<>]=?$", before) or re.match(r"[<>]=?[^<>=]", after):
+            continue
+        if before[-1:] not in ("(", ",") or after[:1] not in (",", ")"):
+            return False
+        # Handed to another function: follow it there if it keeps its name.
+        helpers = [
+            g
+            for g in crate.functions
+            if g.name not in seen | {f.name}
+            and any(p.name == param for p in g.params)
+            and re.search(rf"(?<!\.)\b{re.escape(g.name)}\s*\(", code)
+        ]
+        if not helpers or not all(
+            _only_compared(crate, g, param, seen | {f.name}) for g in helpers
+        ):
+            return False
+    return True
 
 
 def _sign_is_checked(f: Function, param: str) -> bool:
@@ -77,7 +128,7 @@ def _sign_is_checked(f: Function, param: str) -> bool:
 
 
 def _expiring_state(crate: Crate) -> Iterator[_Hit]:
-    for f in crate.entry_points:
+    for f in _callable(crate):
         # Matched on the function itself, so that a shared helper is reported once per caller.
         for stored in re.finditer(
             r"\.\s*temporary\s*\(\s*\)\s*\.\s*set\s*\(\s*&?([^;]*?)\)\s*;", crate.reachable_code(f)
@@ -93,7 +144,7 @@ def _overflow(crate: Crate) -> Iterator[_Hit]:
     # With overflow checks on, only multiplication is worth a look. Without them any
     # arithmetic on caller-controlled numbers can wrap.
     operators = r"\*" if crate.overflow_checks else r"[-+*]"
-    for f in crate.entry_points:
+    for f in _callable(crate):
         for p in f.params:
             if p.type not in _SIGNED:
                 continue
@@ -160,25 +211,23 @@ RULES = (
 
 def scan(crate: Crate) -> list[Finding]:
     """All rule hits, worst first, with stable ids."""
-    hits = [(rule, hit) for rule in RULES for hit in rule.check(crate)]
-    hits.sort(key=lambda h: (SEVERITIES.index(h[0].severity), h[1].function.file, _line(h[1])))
+    hits = [
+        (hit.severity or rule.severity, rule, hit) for rule in RULES for hit in rule.check(crate)
+    ]
+    hits.sort(key=lambda h: (SEVERITIES.index(h[0]), h[2].function.file, h[2].function.line))
     return [
         Finding(
             id=f"AD-{number:02}",
             rule=rule.id,
-            severity=rule.severity,
+            severity=severity,
             title=hit.title,
             contract=hit.function.contract or "",
             function=hit.function.name,
             param=hit.param,
             file=hit.function.file,
-            line=_line(hit),
+            line=hit.function.line,
             why=rule.why,
             fix=rule.fix,
         )
-        for number, (rule, hit) in enumerate(hits, 1)
+        for number, (severity, rule, hit) in enumerate(hits, 1)
     ]
-
-
-def _line(hit: _Hit) -> int:
-    return hit.function.line
