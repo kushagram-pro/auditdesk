@@ -8,17 +8,22 @@ jobs:
   contract:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal -c clippy -c rustfmt -t wasm32v1-none
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
-      - run: cargo build --release --target wasm32v1-none
+      - name: Install the Stellar CLI
+        run: |
+          curl -sSfL -o cli.tar.gz https://github.com/stellar/stellar-cli/releases/download/v30.1.0/stellar-cli-30.1.0-x86_64-unknown-linux-gnu.tar.gz
+          mkdir -p "$HOME/.local/bin" && tar xzf cli.tar.gz -C "$HOME/.local/bin" && rm cli.tar.gz
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: stellar contract build
   agents:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal -c clippy
       - uses: Swatinem/rust-cache@v2
         with:
