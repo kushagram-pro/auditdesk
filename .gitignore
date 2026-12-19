@@ -1,0 +1,14 @@
+target/
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+data/
+work/
+test_snapshots/
+*.db
